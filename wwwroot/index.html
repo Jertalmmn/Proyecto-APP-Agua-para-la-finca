@@ -23,11 +23,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- jsPDF para exportar informe en PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="css/app.css?v=20261129-1">
 </head>
-<body class="bg-cover bg-center bg-fixed min-h-screen text-slate-800 font-sans relative"
-      style="background-image: url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1920&auto=format&fit=crop');">
-
-    <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+<body class="farm-app min-h-screen text-slate-800 font-sans relative">
 
     <div id="loginOverlay" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="loginTitulo">
         <form id="loginForm" class="w-full max-w-sm space-y-4 rounded-2xl border border-white/50 bg-white p-6 shadow-2xl" autocomplete="on">
@@ -92,6 +90,9 @@
                 <button type="button" id="tab-parametros" role="tab" aria-controls="panel-parametros" aria-selected="true" tabindex="0" class="flex min-w-[8rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 bg-emerald-700 text-white shadow-md">
                     <i data-lucide="sliders-horizontal" class="h-4 w-4"></i> Parámetros
                 </button>
+                <button type="button" id="tab-usuarios" role="tab" aria-controls="panel-usuarios" aria-selected="false" tabindex="-1" hidden class="flex min-w-[8rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 bg-white/70 text-slate-600 hover:bg-white hover:text-emerald-800">
+                    <i data-lucide="users-round" class="h-4 w-4"></i> Usuarios
+                </button>
                 <button type="button" id="tab-resultados" role="tab" aria-controls="panel-resultados" aria-selected="false" tabindex="-1" class="flex min-w-[8rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 bg-white/70 text-slate-600 hover:bg-white hover:text-emerald-800">
                     <i data-lucide="chart-no-axes-combined" class="h-4 w-4"></i> Resultados
                 </button>
@@ -109,13 +110,14 @@
                         <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
                             <i data-lucide="folder-kanban" class="w-4 h-4 text-emerald-700"></i> Casos Guardados
                         </h2>
+                        <p class="mt-1 text-xs text-slate-600">Cada cuenta mantiene su propio historial. Las fincas recibidas por compartir se pueden consultar, pero no editar ni volver a compartir.</p>
                     </div>
 
                     <div class="space-y-2">
                         <button type="button" id="btnGuardarCaso" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold p-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 text-xs cursor-pointer">
                             <i data-lucide="bookmark-plus" class="w-4 h-4"></i> Guardar Caso Actual
                         </button>
-                        <p class="text-[10px] text-slate-500 text-center">Los casos se guardan en el servidor y se comparten entre funcionarios autenticados. Guardar un nombre existente lo actualiza.</p>
+                        <p class="text-[10px] text-slate-500 text-center">Tus fincas se guardan de forma privada. Si abres una finca compartida, puedes guardar una copia en tu historial.</p>
                     </div>
 
                     <div class="space-y-2 pt-2">
@@ -135,6 +137,31 @@
                 </div>
             </section>
 
+            <section id="panel-usuarios" role="tabpanel" aria-labelledby="tab-usuarios" tabindex="0" hidden class="mx-auto w-full max-w-4xl space-y-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                <div class="rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur-md sm:p-7">
+                    <div class="mb-5 border-b border-slate-200 pb-4">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Administración</span>
+                        <h2 class="mt-1 flex items-center gap-2 text-lg font-bold text-slate-900"><i data-lucide="users-round" class="h-5 w-5 text-emerald-700"></i> Gestión de usuarios</h2>
+                        <p class="mt-1 text-xs text-slate-600">Crea cuentas, cambia sus contraseñas de acceso y suspende o reactiva usuarios. Las contraseñas se almacenan con hash seguro.</p>
+                    </div>
+                    <form id="formCrearUsuario" class="grid gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                        <div>
+                            <label for="nuevoUsuario" class="mb-1 block text-xs font-semibold text-slate-700">Nombre de usuario</label>
+                            <input id="nuevoUsuario" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" autocomplete="off" required class="w-full rounded-lg border p-2.5 text-sm" placeholder="ej. finca_sur">
+                        </div>
+                        <div>
+                            <label for="nuevaContrasena" class="mb-1 block text-xs font-semibold text-slate-700">Contraseña inicial</label>
+                            <input id="nuevaContrasena" type="password" minlength="8" autocomplete="new-password" required class="w-full rounded-lg border p-2.5 text-sm" placeholder="Mínimo 8 caracteres">
+                        </div>
+                        <button type="submit" class="rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900">Crear usuario</button>
+                    </form>
+                    <p id="usuariosMensaje" class="mt-3 min-h-5 text-sm text-slate-600" role="status" aria-live="polite"></p>
+                    <div id="listaUsuarios" class="mt-4 space-y-2" aria-live="polite">
+                        <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Cargando usuarios…</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- COLUMNA 2: PARÁMETROS DE FINCA -->
             <section id="panel-parametros" role="tabpanel" aria-labelledby="tab-parametros" tabindex="0" class="mx-auto w-full max-w-5xl bg-white/95 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white/50 space-y-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
 
@@ -147,7 +174,7 @@
                     <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
                         <span class="text-[10px] font-bold text-slate-600 pl-1">Técnico</span>
                         <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="checkModoTecnico" class="sr-only peer">
+                            <input type="checkbox" id="checkModoTecnico" data-case-field class="sr-only peer">
                             <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-emerald-700"></div>
                         </label>
                     </div>
@@ -156,7 +183,7 @@
                 <form id="calcForm" class="space-y-4" onsubmit="return false;">
 
                     <!-- UBICACIÓN Y ESCENARIO CLIMÁTICO -->
-                    <div class="bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div class="farm-section bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-800 mb-1">Nombre de la finca</label>
                             <input type="text" id="nombreFinca" value="Finca piloto" class="w-full p-2.5 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
@@ -195,6 +222,53 @@
                             </select>
                         </div>
 
+                        <details class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+                            <summary class="cursor-pointer text-xs font-bold text-sky-900">Lluvia, ubicación y procedencia (opcional)</summary>
+                            <div class="mt-3 space-y-3">
+                                <div>
+                                    <label for="modoPrecipitacion" class="block text-[11px] font-bold text-slate-700 mb-1">Datos de lluvia para el balance</label>
+                                    <select id="modoPrecipitacion" data-case-field class="w-full p-2 border border-slate-300 rounded-lg bg-white text-xs">
+                                        <option value="modelo">Estimación mensual integrada en la aplicación</option>
+                                        <option value="mensual">Usar los 12 totales mensuales ingresados</option>
+                                    </select>
+                                    <p class="mt-1 text-[10px] leading-relaxed text-slate-600">El escenario y factor distrital solo ajustan la estimación de la aplicación. La serie directa se usa sin esos ajustes. La lluvia mensual (mm/mes) no es la intensidad IDF (mm/h).</p>
+                                </div>
+                                <div id="panelLluviaMensual" class="hidden space-y-2">
+                                    <p class="text-[10px] font-semibold text-slate-700">Ingrese los 12 acumulados del mismo periodo; no complete con ceros si no conoce el dato.</p>
+                                    <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                        <div><label for="lluviaEne" class="block text-[10px] font-semibold text-slate-600">Ene (mm)</label><input id="lluviaEne" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaFeb" class="block text-[10px] font-semibold text-slate-600">Feb (mm)</label><input id="lluviaFeb" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaMar" class="block text-[10px] font-semibold text-slate-600">Mar (mm)</label><input id="lluviaMar" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaAbr" class="block text-[10px] font-semibold text-slate-600">Abr (mm)</label><input id="lluviaAbr" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaMay" class="block text-[10px] font-semibold text-slate-600">May (mm)</label><input id="lluviaMay" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaJun" class="block text-[10px] font-semibold text-slate-600">Jun (mm)</label><input id="lluviaJun" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaJul" class="block text-[10px] font-semibold text-slate-600">Jul (mm)</label><input id="lluviaJul" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaAgo" class="block text-[10px] font-semibold text-slate-600">Ago (mm)</label><input id="lluviaAgo" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaSep" class="block text-[10px] font-semibold text-slate-600">Set (mm)</label><input id="lluviaSep" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaOct" class="block text-[10px] font-semibold text-slate-600">Oct (mm)</label><input id="lluviaOct" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaNov" class="block text-[10px] font-semibold text-slate-600">Nov (mm)</label><input id="lluviaNov" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="lluviaDic" class="block text-[10px] font-semibold text-slate-600">Dic (mm)</label><input id="lluviaDic" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    </div>
+                                    <p class="text-[10px] text-slate-600">La serie directa se considera dato del usuario; registre aquí su fuente y periodo. No se verifican mediciones desde la aplicación.</p>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label for="estacionClimatica" class="block text-[10px] font-semibold text-slate-600">Estación climática</label><input id="estacionClimatica" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="periodoClimatico" class="block text-[10px] font-semibold text-slate-600">Periodo de referencia</label><input id="periodoClimatico" data-case-field type="text" placeholder="p. ej., años consultados" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="latitudFinca" class="block text-[10px] font-semibold text-slate-600">Latitud (°)</label><input id="latitudFinca" data-case-field type="number" step="any" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="longitudFinca" class="block text-[10px] font-semibold text-slate-600">Longitud (°)</label><input id="longitudFinca" data-case-field type="number" step="any" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="altitudFincaM" class="block text-[10px] font-semibold text-slate-600">Altitud (m s. n. m.)</label><input id="altitudFincaM" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="fuenteLluvia" class="block text-[10px] font-semibold text-slate-600">Fuente / institución</label><input id="fuenteLluvia" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label for="tipoDatoLluvia" class="block text-[10px] font-semibold text-slate-600">Tipo de dato</label><select id="tipoDatoLluvia" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="medido">Medido</option><option value="estimado">Estimado</option><option value="modelado">Modelado</option></select></div>
+                                    <div><label for="resolucionLluvia" class="block text-[10px] font-semibold text-slate-600">Resolución temporal</label><select id="resolucionLluvia" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="diaria">Diaria</option><option value="mensual">Mensual</option><option value="anual">Anual</option></select></div>
+                                    <div><label for="fechaLluvia" class="block text-[10px] font-semibold text-slate-600">Fecha de consulta / medición</label><input id="fechaLluvia" data-case-field type="date" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="confianzaLluvia" class="block text-[10px] font-semibold text-slate-600">Confianza del dato (A–E)</label><select id="confianzaLluvia" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin evaluar</option><option value="A">A · alta</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E · baja</option></select></div>
+                                    <div class="col-span-2"><label for="enlaceLluvia" class="block text-[10px] font-semibold text-slate-600">Enlace / referencia</label><input id="enlaceLluvia" data-case-field type="url" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                </div>
+                            </div>
+                        </details>
+
                         <button type="button" id="btnUbicacion" class="w-full bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold p-2 rounded-xl transition-all text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:cursor-wait disabled:opacity-60">
                             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i> Usar mi ubicación GPS
                         </button>
@@ -207,7 +281,7 @@
                     </div>
 
                     <!-- CAPTACIÓN & TANQUE BASE -->
-                    <div class="bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div class="farm-section bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-xs font-bold text-slate-800 mb-1">Techo (m²)</label>
@@ -227,15 +301,30 @@
                                 <option value="0.92">Geomembrana (C = 0.92)</option>
                             </select>
                         </div>
+
+                        <details class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                            <summary class="cursor-pointer text-xs font-bold text-emerald-900">Captación y almacenamiento avanzados (opcional)</summary>
+                            <div class="mt-3 space-y-3">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label for="areaEfectivaCaptacion" class="block text-[10px] font-semibold text-slate-600">Área efectiva de captación (m²)</label><input id="areaEfectivaCaptacion" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="coeficienteSuperficie" class="block text-[10px] font-semibold text-slate-600">Coeficiente de superficie (0–1)</label><input id="coeficienteSuperficie" data-case-field type="number" min="0" max="1" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="eficienciaCaptacionPct" class="block text-[10px] font-semibold text-slate-600">Eficiencia de recolección (%)</label><input id="eficienciaCaptacionPct" data-case-field type="number" min="0" max="100" step="1" value="100" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="nivelInicialTanquePct" class="block text-[10px] font-semibold text-slate-600">Nivel inicial del tanque (%)</label><input id="nivelInicialTanquePct" data-case-field type="number" min="0" max="100" step="1" value="100" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="perdidaTanqueLdia" class="block text-[10px] font-semibold text-slate-600">Pérdidas del tanque (L/día)</label><input id="perdidaTanqueLdia" data-case-field type="number" min="0" step="0.1" value="0" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="reservaTanqueL" class="block text-[10px] font-semibold text-slate-600">Reserva no utilizable (L)</label><input id="reservaTanqueL" data-case-field type="number" min="0" step="1" value="0" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                </div>
+                                <p class="text-[10px] leading-relaxed text-slate-600">Área y coeficiente vacíos conservan el techo y material seleccionados. La eficiencia reduce el volumen captado. Las pérdidas se suman a la demanda diaria; la reserva queda indisponible durante la simulación.</p>
+                            </div>
+                        </details>
                     </div>
 
                     <!-- GEOMETRÍA RESERVORIO (MODO TÉCNICO) -->
-                    <div id="panelGeometriaTecnica" class="hidden bg-teal-50/60 p-3.5 rounded-2xl border border-teal-200 space-y-3">
+                    <div id="panelGeometriaTecnica" class="farm-section hidden bg-teal-50/60 p-3.5 rounded-2xl border border-teal-200 space-y-3">
                         <span class="block text-[10px] font-extrabold text-teal-800 uppercase tracking-widest">¿Cómo es su reservorio?</span>
 
                         <div>
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Forma del reservorio</label>
-                            <select id="formaReservorio" class="w-full p-1.5 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                            <select id="formaReservorio" data-case-field class="w-full p-1.5 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                 <option value="rect_vert">Rectangular · paredes verticales</option>
                                 <option value="rect_talud">Rectangular · con talud H:V</option>
                                 <option value="circular">Cilíndrico circular</option>
@@ -245,33 +334,33 @@
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Largo fondo (m)</label>
-                                <input type="number" id="largoFondo" value="5" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="largoFondo" data-case-field value="5" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Ancho fondo (m)</label>
-                                <input type="number" id="anchoFondo" value="4" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="anchoFondo" data-case-field value="4" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Profundidad (m)</label>
-                                <input type="number" id="profundidadTotal" value="2" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="profundidadTotal" data-case-field value="2" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Borde libre (m)</label>
-                                <input type="number" id="bordeLibre" value="0.4" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="bordeLibre" data-case-field value="0.4" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Zona muerta (m)</label>
-                                <input type="number" id="zonaMuerta" value="0.2" step="0.05" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="zonaMuerta" data-case-field value="0.2" step="0.05" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-700">Talud H:V</label>
-                                <input type="number" id="taludHV" value="1.5" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
+                                <input type="number" id="taludHV" data-case-field value="1.5" step="0.1" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs">
                             </div>
                         </div>
 
@@ -287,19 +376,46 @@
                     </div>
 
                     <!-- HIDRÁULICA Y CANALETAS (MODO TÉCNICO) -->
-                    <div id="panelCaptacionTecnica" class="hidden bg-slate-100 p-3.5 rounded-2xl border border-slate-300 space-y-2 text-xs">
+                    <div id="panelCaptacionTecnica" class="farm-section hidden bg-slate-100 p-3.5 rounded-2xl border border-slate-300 space-y-2 text-xs">
                         <span class="block text-[10px] font-extrabold text-slate-700 uppercase tracking-widest">Infraestructura y Canaletas</span>
 
+                        <p class="text-[10px] leading-relaxed text-slate-600">La intensidad IDF se expresa en mm/h y calcula el caudal pico; no reemplaza los acumulados de lluvia mensual (mm). Los datos de capacidad comparan equipos, no se usan como límite de captación.</p>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[9px] font-bold text-slate-600">Intensidad IDF (mm/h)</label>
-                                <input type="number" id="intensidadIDF" value="100" class="w-full p-1.5 border rounded bg-white text-xs">
+                                <input type="number" id="intensidadIDF" data-case-field value="100" min="0" step="0.1" class="w-full p-1.5 border rounded bg-white text-xs">
                             </div>
                             <div>
-                                <label class="block text-[9px] font-bold text-slate-600">Primer lavado (mm)</label>
-                                <input type="number" id="primerLavado" value="1" step="0.5" class="w-full p-1.5 border rounded bg-white text-xs">
+                                <label class="block text-[9px] font-bold text-slate-600">Descarte de primera descarga (mm/evento)</label>
+                                <input type="number" id="primerLavado" data-case-field value="1" min="0" step="0.1" class="w-full p-1.5 border rounded bg-white text-xs">
                             </div>
                         </div>
+
+                        <details class="rounded-lg border border-slate-300 bg-white p-2">
+                            <summary class="cursor-pointer text-[10px] font-bold text-slate-700">Caudales de canaleta, filtro y rebose; eventos mensuales</summary>
+                            <div class="mt-2 space-y-3">
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div><label for="capacidadCanaletaLs" class="block text-[9px] font-semibold text-slate-600">Canaleta (L/s)</label><input id="capacidadCanaletaLs" data-case-field type="number" min="0" step="0.01" class="w-full rounded border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="capacidadFiltroLs" class="block text-[9px] font-semibold text-slate-600">Filtro (L/s)</label><input id="capacidadFiltroLs" data-case-field type="number" min="0" step="0.01" class="w-full rounded border border-slate-300 p-1.5 text-xs"></div>
+                                    <div><label for="capacidadReboseLs" class="block text-[9px] font-semibold text-slate-600">Rebose (L/s)</label><input id="capacidadReboseLs" data-case-field type="number" min="0" step="0.01" class="w-full rounded border border-slate-300 p-1.5 text-xs"></div>
+                                </div>
+                                <p class="text-[9px] text-slate-600">Para descontar el primer lavado, ingrese los eventos por mes. Si no se conoce el conteo completo, el descarte queda registrado pero no se aplica al balance.</p>
+                                <div class="grid grid-cols-4 gap-1.5">
+                                    <div><label for="eventosLluviaEne" class="block text-[9px] text-slate-600">Ene</label><input id="eventosLluviaEne" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaFeb" class="block text-[9px] text-slate-600">Feb</label><input id="eventosLluviaFeb" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaMar" class="block text-[9px] text-slate-600">Mar</label><input id="eventosLluviaMar" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaAbr" class="block text-[9px] text-slate-600">Abr</label><input id="eventosLluviaAbr" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaMay" class="block text-[9px] text-slate-600">May</label><input id="eventosLluviaMay" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaJun" class="block text-[9px] text-slate-600">Jun</label><input id="eventosLluviaJun" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaJul" class="block text-[9px] text-slate-600">Jul</label><input id="eventosLluviaJul" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaAgo" class="block text-[9px] text-slate-600">Ago</label><input id="eventosLluviaAgo" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaSep" class="block text-[9px] text-slate-600">Set</label><input id="eventosLluviaSep" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaOct" class="block text-[9px] text-slate-600">Oct</label><input id="eventosLluviaOct" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaNov" class="block text-[9px] text-slate-600">Nov</label><input id="eventosLluviaNov" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                    <div><label for="eventosLluviaDic" class="block text-[9px] text-slate-600">Dic</label><input id="eventosLluviaDic" data-case-field type="number" min="0" step="1" class="w-full rounded border border-slate-300 p-1 text-xs"></div>
+                                </div>
+                            </div>
+                        </details>
 
                         <div class="bg-slate-800 text-slate-100 p-2.5 rounded-xl flex justify-between items-center">
                             <span class="text-[10px]">Caudal Pico Requerido:</span>
@@ -308,7 +424,7 @@
                     </div>
 
                     <!-- TARJETA 1: ANIMALES Y SERVICIOS -->
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
+                    <div class="farm-section bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
                                 <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -359,11 +475,33 @@
                                 </div>
                                 <p class="text-[9px] text-slate-400 mt-1">Manual Técnico de Dotaciones, Dirección de Agua.</p>
                             </div>
+
+                            <details class="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                                <summary class="cursor-pointer text-xs font-bold text-amber-900">Detalles productivos y agua adicional (opcional)</summary>
+                                <div class="mt-3 space-y-3">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><label for="dotacionGrupoAnimalLdia" class="block text-[10px] font-semibold text-slate-600">Bebida medida del grupo (L/día)</label><input id="dotacionGrupoAnimalLdia" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="aguaEnfriamientoLdia" class="block text-[10px] font-semibold text-slate-600">Enfriamiento (L/día)</label><input id="aguaEnfriamientoLdia" data-case-field type="number" min="0" step="0.1" value="0" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="aguaProcesoAnimalLdia" class="block text-[10px] font-semibold text-slate-600">Proceso / lavado adicional (L/día)</label><input id="aguaProcesoAnimalLdia" data-case-field type="number" min="0" step="0.1" value="0" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="claseAnimal" class="block text-[10px] font-semibold text-slate-600">Clase / etapa productiva</label><input id="claseAnimal" data-case-field type="text" placeholder="p. ej., terneros, vacas secas" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="pesoAnimalKg" class="block text-[10px] font-semibold text-slate-600">Peso promedio (kg)</label><input id="pesoAnimalKg" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="edadAnimalMeses" class="block text-[10px] font-semibold text-slate-600">Edad promedio (meses)</label><input id="edadAnimalMeses" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="produccionLecheLdia" class="block text-[10px] font-semibold text-slate-600">Producción de leche (L/día)</label><input id="produccionLecheLdia" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="temperaturaAnimalC" class="block text-[10px] font-semibold text-slate-600">Temperatura ambiente (°C)</label><input id="temperaturaAnimalC" data-case-field type="number" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="estadoReproductivoAnimal" class="block text-[10px] font-semibold text-slate-600">Gestación / lactancia</label><input id="estadoReproductivoAnimal" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="dietaAnimal" class="block text-[10px] font-semibold text-slate-600">Dieta / manejo</label><input id="dietaAnimal" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="reservaBebederoL" class="block text-[10px] font-semibold text-slate-600">Reserva de bebedero (L)</label><input id="reservaBebederoL" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="caudalReposicionBebederoLs" class="block text-[10px] font-semibold text-slate-600">Reposición (L/s)</label><input id="caudalReposicionBebederoLs" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="tipoDatoDotacionAnimal" class="block text-[10px] font-semibold text-slate-600">Origen de la dotación / bebida medida</label><select id="tipoDatoDotacionAnimal" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="medido">Medido</option><option value="estimado">Estimado</option><option value="referencia">Referencia técnica</option></select></div>
+                                    </div>
+                                    <p class="text-[10px] leading-relaxed text-slate-600">La bebida medida del grupo reemplaza la dotación predeterminada. Limpieza, enfriamiento y proceso se suman a la demanda. Clase, peso, edad, producción, reproducción, dieta, ambiente y bebedero quedan registrados como contexto; no se modela una curva productiva.</p>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
                     <!-- TARJETA 2: CULTIVO Y RIEGO (FAO-56) -->
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
+                    <div class="farm-section bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
                                 <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -420,11 +558,37 @@
                                     </select>
                                 </div>
                             </div>
+
+                            <details class="rounded-xl border border-lime-200 bg-lime-50/50 p-3">
+                                <summary class="cursor-pointer text-xs font-bold text-lime-900">Datos agronómicos y calendario (opcional)</summary>
+                                <div class="mt-3 space-y-3">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><label for="variedadCultivo" class="block text-[10px] font-semibold text-slate-600">Variedad / cultivar</label><input id="variedadCultivo" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="fechaSiembra" class="block text-[10px] font-semibold text-slate-600">Fecha de siembra / establecimiento</label><input id="fechaSiembra" data-case-field type="date" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="cicloCultivoDias" class="block text-[10px] font-semibold text-slate-600">Duración del ciclo (días)</label><input id="cicloCultivoDias" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="etoReferenciaMmDia" class="block text-[10px] font-semibold text-slate-600">ETo de referencia (mm/día)</label><input id="etoReferenciaMmDia" data-case-field type="number" min="0" step="0.1" placeholder="Vacío = supuesto actual 5" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="kcPersonalizado" class="block text-[10px] font-semibold text-slate-600">Kc directo (opcional)</label><input id="kcPersonalizado" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="eficienciaRiegoPct" class="block text-[10px] font-semibold text-slate-600">Eficiencia de riego (%, alternativa)</label><input id="eficienciaRiegoPct" data-case-field type="number" min="1" max="100" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="kcbCultivo" class="block text-[10px] font-semibold text-slate-600">Kcb (si no usa Kc)</label><input id="kcbCultivo" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="keCultivo" class="block text-[10px] font-semibold text-slate-600">Ke (junto con Kcb)</label><input id="keCultivo" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="texturaSuelo" class="block text-[10px] font-semibold text-slate-600">Textura / tipo de suelo</label><input id="texturaSuelo" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="profundidadRaizCm" class="block text-[10px] font-semibold text-slate-600">Profundidad radicular (cm)</label><input id="profundidadRaizCm" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="agotamientoPermisible" class="block text-[10px] font-semibold text-slate-600">Agotamiento permisible (fracción)</label><input id="agotamientoPermisible" data-case-field type="number" min="0" max="1" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="densidadSiembra" class="block text-[10px] font-semibold text-slate-600">Densidad (plantas/ha)</label><input id="densidadSiembra" data-case-field type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="calendarioCultivo" class="block text-[10px] font-semibold text-slate-600">Calendario / periodos de establecimiento y cosecha</label><input id="calendarioCultivo" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="manejoCultivo" class="block text-[10px] font-semibold text-slate-600">Manejo del suelo y riego</label><input id="manejoCultivo" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="fuenteCoeficienteCultivo" class="block text-[10px] font-semibold text-slate-600">Fuente del ETo / coeficiente usado</label><input id="fuenteCoeficienteCultivo" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="tipoDatoEto" class="block text-[10px] font-semibold text-slate-600">Origen de ETo</label><select id="tipoDatoEto" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="medido">Medido</option><option value="estimado">Estimado</option><option value="modelado">Modelado</option></select></div>
+                                        <div><label for="tipoDatoCoeficiente" class="block text-[10px] font-semibold text-slate-600">Origen de Kc / Kcb / Ke</label><select id="tipoDatoCoeficiente" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="medido">Medido</option><option value="estimado">Estimado</option><option value="bibliografia">Bibliografía / guía</option></select></div>
+                                    </div>
+                                    <p class="text-[10px] leading-relaxed text-slate-600">La demanda usa ETo × coeficiente ÷ eficiencia. Prioridad: Kc directo; si está vacío, Kcb + Ke cuando ambos existen; si no, Kc predeterminado por etapa. ETo vacío conserva el supuesto actual de 5 mm/día. Los valores predeterminados son supuestos de la aplicación, no datos locales verificados. Suelo, raíces, densidad y calendario se guardan como contexto, no modifican el balance.</p>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
                     <!-- TARJETA 3: UNIDAD DE AZOLLA -->
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
+                    <div class="farm-section bg-white rounded-2xl p-4 border border-slate-200 shadow-sm transition-all duration-200">
                         <div class="flex items-center justify-between">
                             <div>
                                 <h3 class="text-sm font-bold text-slate-900">Unidad de Azolla</h3>
@@ -441,14 +605,14 @@
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Área del estanque</label>
                                     <div class="relative">
-                                        <input type="number" id="areaAzolla" value="10" class="w-full p-2 pr-7 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                                        <input type="number" id="areaAzolla" data-case-field value="10" min="0" step="0.1" class="w-full p-2 pr-7 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                         <span class="absolute right-2 top-2 text-xs text-slate-400 font-bold">m²</span>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Lámina operativa de agua</label>
                                     <div class="relative">
-                                        <input type="number" id="laminaAzolla" value="0.15" step="0.01" class="w-full p-2 pr-6 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                                        <input type="number" id="laminaAzolla" data-case-field value="0.15" min="0" step="0.01" class="w-full p-2 pr-6 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                         <span class="absolute right-2 top-2 text-xs text-slate-400 font-bold">m</span>
                                     </div>
                                 </div>
@@ -457,33 +621,91 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Fracción llena al inicio</label>
-                                    <input type="number" id="fraccionAzolla" value="1" min="0" max="1" step="0.1" class="w-full p-2 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                                    <input type="number" id="fraccionAzolla" data-case-field value="1" min="0" max="1" step="0.1" class="w-full p-2 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Evaporación supuesta</label>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Evaporación (medida / estimada)</label>
                                     <div class="relative">
-                                        <input type="number" id="evaporacionAzolla" value="6" step="0.5" class="w-full p-2 pr-12 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                                        <input type="number" id="evaporacionAzolla" data-case-field min="0" step="0.1" placeholder="Sin dato" class="w-full p-2 pr-12 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                         <span class="absolute right-2 top-2 text-[10px] text-slate-400 font-bold">mm/día</span>
                                     </div>
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Infiltración supuesta</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Infiltración (medida / estimada)</label>
                                 <div class="relative">
-                                    <input type="number" id="infiltracionAzolla" value="0" step="0.5" class="w-full p-2 pr-12 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
+                                    <input type="number" id="infiltracionAzolla" data-case-field min="0" step="0.1" placeholder="Sin dato" class="w-full p-2 pr-12 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-700 outline-none">
                                     <span class="absolute right-2 top-2 text-[10px] text-slate-400 font-bold">mm/día</span>
                                 </div>
                             </div>
 
                             <p class="text-[10px] text-slate-500 leading-tight pt-1">
-                                Recibe lluvia directa y solicita agua para mantener su lámina. Si inicia vacío, el llenado se solicita al reservorio. Estas hipótesis no estiman producción de biomasa, calidad nutricional ni dieta.
+                                Recibe lluvia directa y solicita agua para mantener su lámina. Si inicia vacío, el llenado se solicita al reservorio. La lluvia y pérdidas se compensan por mes; no se simula el almacenamiento propio ni el rebose del estanque. Estas hipótesis no estiman producción de biomasa, calidad nutricional ni dieta.
                             </p>
+                            <details class="rounded-xl border border-cyan-200 bg-cyan-50/50 p-3">
+                                <summary class="cursor-pointer text-xs font-bold text-cyan-900">Datos de cultivo de Azolla y reposición (opcional)</summary>
+                                <div class="mt-3 space-y-3">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><label for="especieAzolla" class="block text-[10px] font-semibold text-slate-600">Especie / identificación</label><input id="especieAzolla" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="origenAzolla" class="block text-[10px] font-semibold text-slate-600">Origen del inóculo</label><input id="origenAzolla" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="temperaturaAzollaC" class="block text-[10px] font-semibold text-slate-600">Temperatura del agua (°C)</label><input id="temperaturaAzollaC" data-case-field type="number" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="phAzolla" class="block text-[10px] font-semibold text-slate-600">pH</label><input id="phAzolla" data-case-field type="number" min="0" max="14" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="sombraAzollaPct" class="block text-[10px] font-semibold text-slate-600">Sombra (%)</label><input id="sombraAzollaPct" data-case-field type="number" min="0" max="100" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="coberturaAzollaPct" class="block text-[10px] font-semibold text-slate-600">Cobertura (%)</label><input id="coberturaAzollaPct" data-case-field type="number" min="0" max="100" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="biomasaAzollaKgM2" class="block text-[10px] font-semibold text-slate-600">Biomasa (kg/m²)</label><input id="biomasaAzollaKgM2" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="mortalidadAzollaPct" class="block text-[10px] font-semibold text-slate-600">Mortalidad observada (%)</label><input id="mortalidadAzollaPct" data-case-field type="number" min="0" max="100" step="1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="frecuenciaCosechaAzolla" class="block text-[10px] font-semibold text-slate-600">Frecuencia de cosecha</label><input id="frecuenciaCosechaAzolla" data-case-field type="text" placeholder="p. ej., días entre cosechas" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div><label for="reposicionAzollaLdia" class="block text-[10px] font-semibold text-slate-600">Reposición desde tanque (L/día)</label><input id="reposicionAzollaLdia" data-case-field type="number" min="0" step="0.1" value="0" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="calidadAzolla" class="block text-[10px] font-semibold text-slate-600">Observaciones de calidad / cultivo</label><input id="calidadAzolla" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="fuenteAzolla" class="block text-[10px] font-semibold text-slate-600">Fuente / fecha de evaporación e infiltración</label><input id="fuenteAzolla" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                        <div class="col-span-2"><label for="tipoDatoAzolla" class="block text-[10px] font-semibold text-slate-600">Origen de evaporación / infiltración</label><select id="tipoDatoAzolla" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="medido">Medido</option><option value="estimado">Estimado</option><option value="modelado">Modelado</option></select></div>
+                                    </div>
+                                    <p class="text-[10px] leading-relaxed text-slate-600">No se asigna un Kc universal a Azolla. El balance solo usa evaporación, infiltración, reposición indicada, lámina inicial y lluvia directa sobre el área; especie, temperatura, pH, sombra, cobertura, biomasa, mortalidad, cosecha y calidad quedan como contexto.</p>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
+                    <details class="farm-section rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4">
+                        <summary class="cursor-pointer text-sm font-bold text-indigo-900">Calidad del agua (registro, no cambia el balance)</summary>
+                        <div class="mt-3 space-y-3">
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label for="conductividadAgua" class="block text-[10px] font-semibold text-slate-600">Conductividad (dS/m)</label><input id="conductividadAgua" data-case-field type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="sulfatosAgua" class="block text-[10px] font-semibold text-slate-600">Sulfatos (mg/L)</label><input id="sulfatosAgua" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="nitratosAgua" class="block text-[10px] font-semibold text-slate-600">Nitratos (mg/L)</label><input id="nitratosAgua" data-case-field type="number" min="0" step="0.1" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="microbiosAgua" class="block text-[10px] font-semibold text-slate-600">Indicador microbiológico / resultado</label><input id="microbiosAgua" data-case-field type="text" placeholder="Registre unidad y resultado" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fuenteCalidadAgua" class="block text-[10px] font-semibold text-slate-600">Laboratorio / fuente</label><input id="fuenteCalidadAgua" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fechaCalidadAgua" class="block text-[10px] font-semibold text-slate-600">Fecha de muestreo</label><input id="fechaCalidadAgua" data-case-field type="date" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fuenteAguaAnalizada" class="block text-[10px] font-semibold text-slate-600">Fuente de agua / punto de muestreo</label><input id="fuenteAguaAnalizada" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="metodoCalidadAgua" class="block text-[10px] font-semibold text-slate-600">Método / número de informe</label><input id="metodoCalidadAgua" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                            </div>
+                            <p class="text-[10px] leading-relaxed text-slate-600">La aplicación conserva los resultados y sus unidades, pero no interpreta cumplimiento, riesgo sanitario, salinidad ni aptitud para cultivo o consumo.</p>
+                        </div>
+                    </details>
+
+                    <details class="farm-section rounded-2xl border border-slate-300 bg-slate-50 p-4">
+                        <summary class="cursor-pointer text-sm font-bold text-slate-800">Trazabilidad y revisión del caso (opcional)</summary>
+                        <div class="mt-3 space-y-3">
+                            <p class="text-[10px] leading-relaxed text-slate-600">Metadatos generales para documentar procedencia, método, calidad y revisión. Para datos específicos, agregue también la referencia en su sección correspondiente. No se verifican enlaces ni documentos.</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label for="metodoRegistro" class="block text-[10px] font-semibold text-slate-600">Método de medición / estimación</label><input id="metodoRegistro" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fuenteRegistro" class="block text-[10px] font-semibold text-slate-600">Fuente / responsable de los datos</label><input id="fuenteRegistro" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div class="col-span-2"><label for="enlaceRegistro" class="block text-[10px] font-semibold text-slate-600">Enlace / referencia</label><input id="enlaceRegistro" data-case-field type="url" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fechaRegistro" class="block text-[10px] font-semibold text-slate-600">Fecha de levantamiento / consulta</label><input id="fechaRegistro" data-case-field type="date" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="resolucionRegistro" class="block text-[10px] font-semibold text-slate-600">Resolución espacial / temporal</label><input id="resolucionRegistro" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="incertidumbreRegistro" class="block text-[10px] font-semibold text-slate-600">Incertidumbre y unidad (si se conoce)</label><input id="incertidumbreRegistro" data-case-field type="text" placeholder="p. ej., ± mm, %, intervalo" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="responsableRegistro" class="block text-[10px] font-semibold text-slate-600">Persona responsable</label><input id="responsableRegistro" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="confianzaRegistro" class="block text-[10px] font-semibold text-slate-600">Confianza (A–E)</label><select id="confianzaRegistro" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin evaluar</option><option value="A">A · alta</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E · baja</option></select></div>
+                                <div><label for="validacionRegistro" class="block text-[10px] font-semibold text-slate-600">Estado de validación</label><select id="validacionRegistro" data-case-field class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="">Sin especificar</option><option value="pendiente">Pendiente</option><option value="validado">Validado por responsable</option><option value="no_validado">No validado</option></select></div>
+                                <div><label for="revisorRegistro" class="block text-[10px] font-semibold text-slate-600">Revisado por</label><input id="revisorRegistro" data-case-field type="text" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                                <div><label for="fechaRevisionRegistro" class="block text-[10px] font-semibold text-slate-600">Fecha de revisión</label><input id="fechaRevisionRegistro" data-case-field type="date" class="w-full rounded-lg border border-slate-300 p-1.5 text-xs"></div>
+                            </div>
+                        </div>
+                    </details>
+
                     <!-- PROYECCIÓN Y BOTÓN CALCULAR -->
-                    <div>
+                    <div class="farm-form-footer">
                         <label class="block text-xs font-bold text-emerald-900 mb-1">Horizonte de Proyección</label>
                         <select id="rangoAnios" class="w-full p-2 border border-emerald-300 bg-emerald-50/50 rounded-xl text-xs font-bold text-emerald-900 outline-none cursor-pointer">
                             <option value="1">1 Año (12 meses)</option>
@@ -492,11 +714,12 @@
                         </select>
                     </div>
 
-                    <div class="flex items-center gap-3 pt-2">
+                    <div class="farm-form-footer flex items-center gap-3 pt-2">
                         <button type="button" id="btnCalcular" class="w-full bg-teal-800 hover:bg-teal-900 text-white font-bold p-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 text-sm cursor-pointer">
                             Calcular Balance <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
                     </div>
+                    <p id="errorCalculo" role="alert" aria-live="assertive" class="hidden rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-semibold text-rose-900"></p>
                 </form>
             </section>
 
@@ -519,6 +742,14 @@
                         <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">Agua Derramada</p>
                         <h3 id="resAguaDerramada" class="text-xl font-black text-rose-600 mt-0.5">0 L</h3>
                     </div>
+                    <div class="bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-lg border border-white/50">
+                        <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">Lluvia anual del perfil</p>
+                        <h3 id="resPrecipitacionAnual" class="text-xl font-black text-sky-700 mt-0.5">0 mm</h3>
+                    </div>
+                    <div class="bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-lg border border-white/50">
+                        <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">Caudal Pico IDF</p>
+                        <h3 id="resCaudalPico" class="text-xl font-black text-amber-700 mt-0.5">0 L/s</h3>
+                    </div>
                 </div>
 
                 <div id="alertBox" class="p-3.5 rounded-2xl border bg-emerald-50/95 border-emerald-300 text-emerald-900 shadow-md backdrop-blur-md flex items-center gap-3">
@@ -526,113 +757,144 @@
                     <p id="alertMessage" class="text-xs font-semibold">Excelente balance: La reserva del tanque cubre la demanda requerida.</p>
                 </div>
 
-                <figure class="overflow-hidden rounded-2xl border border-white/60 bg-white/95 p-4 shadow-xl backdrop-blur-md sm:p-5">
+                <details id="detalleDatosCaso" open class="rounded-2xl border border-sky-200 bg-sky-50/95 p-4 shadow-md">
+                    <summary class="cursor-pointer text-sm font-bold text-sky-900">Datos aplicados, supuestos y registros fuera del cálculo</summary>
+                    <ul id="listaDatosCaso" class="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-700" aria-live="polite"></ul>
+                </details>
+
+                <figure class="results-card results-map-card overflow-hidden rounded-2xl border border-white/60 bg-white/95 p-4 shadow-xl backdrop-blur-md sm:p-5">
                     <figcaption class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Esquema de referencia</span>
-                            <h3 class="text-base font-bold text-slate-900">Así se aprovecha el agua en la finca</h3>
+                            <h3 class="text-base font-bold text-slate-900">Distribución esquemática de la finca (vista desde arriba)</h3>
                         </div>
-                        <p class="text-[10px] font-medium text-slate-500">Ilustración orientativa, no está a escala</p>
+                        <p class="text-[10px] font-medium text-slate-600">Esquema cenital: contorno y proporciones ilustrativos; no es un plano topográfico ni está a escala.</p>
                     </figcaption>
 
-                    <div class="mt-4 rounded-xl border border-emerald-100 bg-gradient-to-b from-sky-50 to-emerald-50 p-2 sm:p-4">
-                        <svg viewBox="0 0 900 290" class="block h-auto w-full" role="img" aria-labelledby="ilustracionTitulo ilustracionDescripcion">
-                            <title id="ilustracionTitulo">Captación de lluvia y uso del agua en la parcela</title>
-                            <desc id="ilustracionDescripcion">La lluvia cae sobre el techo, pasa por una canaleta hasta el tanque y se conduce a una parcela de cultivo.</desc>
+                    <div class="mt-4 overflow-hidden rounded-xl border border-emerald-100 bg-slate-50 p-2 sm:p-4">
+                        <svg viewBox="0 0 760 920" class="block h-auto w-full" role="img" aria-labelledby="mapaFincaTitulo mapaFincaDescripcion">
+                            <title id="mapaFincaTitulo">Vista cenital esquemática de la finca</title>
+                            <desc id="mapaFincaDescripcion">Contorno y organización orientativos; las áreas rotuladas corresponden a los valores del formulario.</desc>
                             <defs>
-                                <marker id="puntaAgua" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                                    <path d="M0 0 L8 4 L0 8 Z" fill="#0284c7"></path>
+                                <pattern id="materialZinc" width="12" height="12" patternTransform="rotate(35)" patternUnits="userSpaceOnUse">
+                                    <rect width="12" height="12" fill="#cbd5e1"></rect>
+                                    <path d="M0 0 V12" stroke="#475569" stroke-width="3"></path>
+                                </pattern>
+                                <pattern id="materialPlastico" width="12" height="12" patternUnits="userSpaceOnUse">
+                                    <rect width="12" height="12" fill="#bae6fd"></rect>
+                                    <path d="M0 6 H12 M6 0 V12" stroke="#0369a1" stroke-width="1.5"></path>
+                                </pattern>
+                                <pattern id="materialGeomembrana" width="12" height="12" patternUnits="userSpaceOnUse">
+                                    <rect width="12" height="12" fill="#64748b"></rect>
+                                    <circle cx="3" cy="3" r="1.5" fill="#f8fafc"></circle>
+                                    <circle cx="9" cy="9" r="1.5" fill="#f8fafc"></circle>
+                                </pattern>
+                                <symbol id="iconoMaiz" viewBox="0 0 30 30">
+                                    <path d="M15 27 V4 M15 14 C9 8 6 9 5 10 C8 16 11 17 15 18 M15 19 C21 12 25 13 26 14 C23 20 20 22 15 23" fill="none" stroke="#166534" stroke-width="3" stroke-linecap="round"></path>
+                                    <ellipse cx="20" cy="9" rx="3" ry="6" fill="#facc15" stroke="#854d0e" stroke-width="1.5"></ellipse>
+                                </symbol>
+                                <symbol id="iconoMelon" viewBox="0 0 30 30">
+                                    <path d="M3 19 C10 12 16 23 27 15" fill="none" stroke="#166534" stroke-width="3" stroke-linecap="round"></path>
+                                    <circle cx="17" cy="20" r="6" fill="#fb923c" stroke="#9a3412" stroke-width="2"></circle>
+                                </symbol>
+                                <symbol id="iconoPasto" viewBox="0 0 30 30">
+                                    <path d="M5 27 L8 9 M11 27 L13 4 M17 27 L18 11 M23 27 L27 7 M3 27 H28" fill="none" stroke="#166534" stroke-width="3" stroke-linecap="round"></path>
+                                </symbol>
+                                <symbol id="iconoHortaliza" viewBox="0 0 30 30">
+                                    <path d="M15 27 V14 M15 20 C9 12 5 14 5 16 C8 22 11 23 15 22 M15 18 C20 10 25 12 25 14 C22 20 19 21 15 21" fill="#4ade80" stroke="#166534" stroke-width="2.5"></path>
+                                    <circle cx="15" cy="9" r="5" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"></circle>
+                                </symbol>
+                                <marker id="mapaFlechaAgua" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                                    <path d="M0 0 L8 4 L0 8 Z" fill="#0369a1"></path>
                                 </marker>
                             </defs>
-
-                            <path d="M0 246 Q180 230 360 246 T720 242 T900 246 V290 H0 Z" fill="#bbf7d0"></path>
-                            <path d="M0 260 Q180 244 360 260 T720 256 T900 260" fill="none" stroke="#86efac" stroke-width="2"></path>
+                            <rect x="8" y="8" width="744" height="904" rx="22" fill="#f0fdf4"></rect>
+                            <path d="M55 77 L180 38 L365 48 L560 34 L704 92 L725 250 L701 430 L720 650 L680 850 L490 900 L260 900 L65 850 L34 615 L42 410 L30 225 Z" fill="#dcfce7" stroke="#166534" stroke-width="5" stroke-dasharray="13 8" stroke-linejoin="round"></path>
+                            <text x="380" y="28" fill="#334155" font-size="16" font-weight="700" text-anchor="middle">Límite ilustrativo · sin linderos ni dimensiones totales</text>
+                            <text id="mapaLluvia" x="380" y="57" fill="#075985" font-size="14" font-weight="700" text-anchor="middle">Lluvia anual: estimación · IDF por separado</text>
 
                             <g aria-hidden="true">
-                                <circle cx="158" cy="51" r="20" fill="#fff" stroke="#bae6fd" stroke-width="2"></circle>
-                                <circle cx="183" cy="42" r="27" fill="#fff" stroke="#bae6fd" stroke-width="2"></circle>
-                                <circle cx="211" cy="52" r="19" fill="#fff" stroke="#bae6fd" stroke-width="2"></circle>
-                                <path d="M145 58 H224" stroke="#bae6fd" stroke-width="2"></path>
-                                <path d="M158 76 l-7 14 M185 76 l-7 14 M211 76 l-7 14" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"></path>
-                                <text x="166" y="24" fill="#0369a1" font-size="12" font-weight="700">LLUVIA</text>
+                                <rect x="93" y="105" width="260" height="158" rx="8" fill="#fef3c7" stroke="#854d0e" stroke-width="4"></rect>
+                                <rect id="mapaTecho" x="110" y="90" width="225" height="120" rx="5" fill="url(#materialZinc)" stroke="#334155" stroke-width="4"></rect>
+                                <path d="M110 150 H335 M185 90 V210 M260 90 V210" fill="none" stroke="#334155" stroke-width="2" opacity=".8"></path>
+                                <rect x="213" y="211" width="38" height="52" fill="#92400e" stroke="#451a03" stroke-width="3"></rect>
+                                <rect x="122" y="214" width="38" height="30" fill="#e0f2fe" stroke="#334155" stroke-width="3"></rect>
+                                <text x="223" y="292" fill="#1e293b" font-size="19" font-weight="800" text-anchor="middle">Vivienda / cubierta</text>
                             </g>
+                            <text id="mapaAreaTecho" x="223" y="316" fill="#1e293b" font-size="16" font-weight="700" text-anchor="middle">Techo: 150 m²</text>
+                            <text id="mapaAreaEfectiva" x="223" y="339" fill="#334155" font-size="13" font-weight="700" text-anchor="middle">Área efectiva: igual al área de techo</text>
 
-                            <g aria-hidden="true">
-                                <rect x="111" y="122" width="166" height="116" rx="4" fill="#fffbeb" stroke="#92400e" stroke-width="3"></rect>
-                                <path d="M91 125 L194 58 L297 125 Z" id="ilustracionTecho" fill="#94a3b8" stroke="#475569" stroke-width="4" stroke-linejoin="round"></path>
-                                <path d="M130 112 L194 70 M163 119 L218 83 M200 119 L245 89 M238 119 L270 98" fill="none" stroke="#64748b" stroke-width="2" opacity=".8"></path>
-                                <rect x="176" y="175" width="39" height="63" rx="3" fill="#d6d3d1" stroke="#78716c" stroke-width="2"></rect>
-                                <circle cx="205" cy="207" r="2" fill="#57534e"></circle>
-                                <rect x="124" y="148" width="33" height="31" rx="2" fill="#bae6fd" stroke="#64748b" stroke-width="2"></rect>
-                                <path d="M140 148 V179 M124 163 H157" stroke="#64748b" stroke-width="2"></path>
-                                <path d="M286 124 H311 V181 Q311 194 326 194 H355" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#puntaAgua)"></path>
-                                <path d="M286 120 H310" stroke="#64748b" stroke-width="5" stroke-linecap="round"></path>
-                                <text x="105" y="259" fill="#334155" font-size="13" font-weight="700">Vivienda y techo</text>
-                                <text x="280" y="148" fill="#0369a1" font-size="11" font-weight="700">Canaleta</text>
+                            <g id="mapaTanqueCircular" aria-hidden="true">
+                                <circle cx="540" cy="170" r="69" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="5"></circle>
+                                <circle cx="540" cy="170" r="52" fill="#38bdf8" stroke="#075985" stroke-width="3"></circle>
+                                <path d="M494 170 Q540 152 586 170" fill="none" stroke="#e0f2fe" stroke-width="5"></path>
                             </g>
-
-                            <g aria-hidden="true">
-                                <ellipse cx="407" cy="170" rx="50" ry="13" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="3"></ellipse>
-                                <path d="M357 170 V237 Q407 259 457 237 V170" fill="#dbeafe" stroke="#1d4ed8" stroke-width="3"></path>
-                                <path d="M359 205 Q407 217 455 205 V236 Q407 254 359 236 Z" fill="#38bdf8" opacity=".8"></path>
-                                <path d="M358 205 Q407 217 456 205" fill="none" stroke="#0284c7" stroke-width="2"></path>
-                                <ellipse cx="407" cy="237" rx="50" ry="13" fill="none" stroke="#1d4ed8" stroke-width="3"></ellipse>
-                                <text x="372" y="278" fill="#1e3a8a" font-size="13" font-weight="700">Tanque</text>
-                                <path d="M457 211 H518 V225 H557" fill="none" stroke="#0e7490" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#puntaAgua)"></path>
+                            <g id="mapaTanqueRectangular" aria-hidden="true" style="display:none">
+                                <rect x="470" y="100" width="140" height="130" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="5"></rect>
+                                <path d="M478 163 H602 V221 H478 Z" fill="#38bdf8"></path>
+                                <path d="M478 163 Q540 149 602 163" fill="none" stroke="#075985" stroke-width="3"></path>
                             </g>
+                            <text id="mapaTanqueTitulo" x="540" y="270" fill="#1e3a8a" font-size="19" font-weight="800" text-anchor="middle">Tanque de almacenamiento</text>
+                            <text id="mapaCapacidad" x="540" y="294" fill="#1e293b" font-size="16" font-weight="700" text-anchor="middle">10 m³</text>
+                            <text id="mapaNivelTanque" x="540" y="316" fill="#334155" font-size="13" font-weight="700" text-anchor="middle">Inicio: 100% · Reserva: 0 L</text>
 
-                            <g aria-hidden="true">
-                                <rect x="555" y="144" width="303" height="95" rx="12" fill="#dcfce7" stroke="#86efac" stroke-width="2"></rect>
-                                <path d="M568 224 H845 M568 232 H845" stroke="#a3e635" stroke-width="2" stroke-dasharray="7 6"></path>
-                                <g id="cultivo-maiz">
-                                    <path d="M628 218 V168 M690 218 V160 M752 218 V170" stroke="#15803d" stroke-width="5" stroke-linecap="round"></path>
-                                    <path d="M628 193 Q604 181 605 172 Q622 174 628 187 M628 202 Q649 188 653 177 Q637 180 628 196 M690 188 Q667 176 666 165 Q683 167 690 182 M690 198 Q712 184 715 173 Q699 176 690 191 M752 194 Q731 181 731 170 Q747 173 752 187 M752 204 Q773 190 776 179 Q760 182 752 197" fill="#4ade80" stroke="#15803d" stroke-width="2"></path>
-                                    <ellipse cx="635" cy="196" rx="5" ry="11" fill="#facc15" stroke="#a16207" stroke-width="2"></ellipse>
-                                    <ellipse cx="697" cy="191" rx="5" ry="11" fill="#facc15" stroke="#a16207" stroke-width="2"></ellipse>
-                                    <ellipse cx="759" cy="198" rx="5" ry="11" fill="#facc15" stroke="#a16207" stroke-width="2"></ellipse>
+                            <path d="M365 155 C405 143 433 145 465 158 M540 326 V344" fill="none" stroke="#0369a1" stroke-width="5" stroke-dasharray="10 8" marker-end="url(#mapaFlechaAgua)"></path>
+                            <text x="540" y="361" fill="#075985" font-size="12" font-weight="700" text-anchor="middle">Conducción hacia parcelas</text>
+
+                            <g id="mapaParcela">
+                                <rect x="105" y="375" width="550" height="200" rx="14" fill="#fefce8" stroke="#854d0e" stroke-width="4"></rect>
+                                <path d="M122 430 H638 M122 510 H638" stroke="#65a30d" stroke-width="4" stroke-dasharray="5 6"></path>
+                                <g id="mapaCultivoMaiz" aria-hidden="true">
+                                    <use href="#iconoMaiz" x="135" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="205" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="275" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="345" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="415" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="485" y="388" width="30" height="30"></use><use href="#iconoMaiz" x="555" y="388" width="30" height="30"></use>
+                                    <use href="#iconoMaiz" x="135" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="205" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="275" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="345" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="415" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="485" y="468" width="30" height="30"></use><use href="#iconoMaiz" x="555" y="468" width="30" height="30"></use>
                                 </g>
-                                <g id="cultivo-melon" style="display:none">
-                                    <path d="M596 213 Q640 189 678 211 T760 208 T824 210" fill="none" stroke="#15803d" stroke-width="4"></path>
-                                    <path d="M626 204 Q607 192 611 183 Q628 186 632 200 M667 205 Q677 189 690 190 Q690 204 674 210 M724 207 Q709 192 714 183 Q731 187 733 202 M784 208 Q796 192 808 195 Q806 208 791 213" fill="#4ade80" stroke="#15803d" stroke-width="2"></path>
-                                    <ellipse cx="649" cy="215" rx="14" ry="10" fill="#fb923c" stroke="#c2410c" stroke-width="2"></ellipse>
-                                    <ellipse cx="750" cy="216" rx="15" ry="10" fill="#86efac" stroke="#15803d" stroke-width="2"></ellipse>
-                                    <path d="M740 209 Q750 216 760 223 M740 216 H760" stroke="#15803d" stroke-width="1.5"></path>
+                                <g id="mapaCultivoMelon" aria-hidden="true" style="display:none">
+                                    <use href="#iconoMelon" x="135" y="388" width="30" height="30"></use><use href="#iconoMelon" x="205" y="388" width="30" height="30"></use><use href="#iconoMelon" x="275" y="388" width="30" height="30"></use><use href="#iconoMelon" x="345" y="388" width="30" height="30"></use><use href="#iconoMelon" x="415" y="388" width="30" height="30"></use><use href="#iconoMelon" x="485" y="388" width="30" height="30"></use><use href="#iconoMelon" x="555" y="388" width="30" height="30"></use>
+                                    <use href="#iconoMelon" x="135" y="468" width="30" height="30"></use><use href="#iconoMelon" x="205" y="468" width="30" height="30"></use><use href="#iconoMelon" x="275" y="468" width="30" height="30"></use><use href="#iconoMelon" x="345" y="468" width="30" height="30"></use><use href="#iconoMelon" x="415" y="468" width="30" height="30"></use><use href="#iconoMelon" x="485" y="468" width="30" height="30"></use><use href="#iconoMelon" x="555" y="468" width="30" height="30"></use>
                                 </g>
-                                <g id="cultivo-pasto" style="display:none" fill="none" stroke="#15803d" stroke-width="3" stroke-linecap="round">
-                                    <path d="M592 219 l5 -28 m2 28 l14 -22 m14 22 l-2 -34 m4 34 l15 -25 m13 25 l7 -29 m13 29 l15 -23 m12 23 l2 -34 m6 34 l17 -25 m10 25 l5 -29 m12 29 l14 -22 m12 22 l-2 -32 m6 32 l16 -26 m12 26 l6 -30 m10 30 l14 -23 m13 23 l2 -32 m6 32 l15 -24 m10 24 l4 -29"></path>
+                                <g id="mapaCultivoPasto" aria-hidden="true" style="display:none">
+                                    <use href="#iconoPasto" x="135" y="388" width="30" height="30"></use><use href="#iconoPasto" x="205" y="388" width="30" height="30"></use><use href="#iconoPasto" x="275" y="388" width="30" height="30"></use><use href="#iconoPasto" x="345" y="388" width="30" height="30"></use><use href="#iconoPasto" x="415" y="388" width="30" height="30"></use><use href="#iconoPasto" x="485" y="388" width="30" height="30"></use><use href="#iconoPasto" x="555" y="388" width="30" height="30"></use>
+                                    <use href="#iconoPasto" x="135" y="468" width="30" height="30"></use><use href="#iconoPasto" x="205" y="468" width="30" height="30"></use><use href="#iconoPasto" x="275" y="468" width="30" height="30"></use><use href="#iconoPasto" x="345" y="468" width="30" height="30"></use><use href="#iconoPasto" x="415" y="468" width="30" height="30"></use><use href="#iconoPasto" x="485" y="468" width="30" height="30"></use><use href="#iconoPasto" x="555" y="468" width="30" height="30"></use>
                                 </g>
-                                <g id="cultivo-hortalizas" style="display:none">
-                                    <path d="M610 218 V193 M674 218 V190 M738 218 V194 M802 218 V191" stroke="#15803d" stroke-width="4"></path>
-                                    <path d="M610 203 Q590 191 594 183 Q609 184 614 198 M610 207 Q628 192 637 196 Q633 208 615 212 M674 202 Q655 188 659 180 Q675 184 678 198 M674 207 Q691 192 700 196 Q697 208 679 212 M738 204 Q719 190 723 182 Q739 185 742 200 M738 209 Q755 194 764 198 Q761 210 743 214 M802 202 Q783 188 787 180 Q803 184 806 198 M802 207 Q819 192 828 196 Q825 208 807 212" fill="#4ade80" stroke="#15803d" stroke-width="2"></path>
-                                    <circle cx="641" cy="222" r="6" fill="#ef4444"></circle>
-                                    <circle cx="704" cy="222" r="6" fill="#f97316"></circle>
-                                    <circle cx="768" cy="222" r="6" fill="#ef4444"></circle>
-                                    <circle cx="832" cy="222" r="6" fill="#f97316"></circle>
+                                <g id="mapaCultivoHortalizas" aria-hidden="true" style="display:none">
+                                    <use href="#iconoHortaliza" x="135" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="205" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="275" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="345" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="415" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="485" y="388" width="30" height="30"></use><use href="#iconoHortaliza" x="555" y="388" width="30" height="30"></use>
+                                    <use href="#iconoHortaliza" x="135" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="205" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="275" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="345" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="415" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="485" y="468" width="30" height="30"></use><use href="#iconoHortaliza" x="555" y="468" width="30" height="30"></use>
                                 </g>
-                                <g id="riego-aspersion" style="display:none" fill="none" stroke="#0ea5e9" stroke-width="2.5" stroke-linecap="round">
-                                    <path d="M572 210 Q586 190 600 210 M565 206 Q586 176 607 206 M558 202 Q586 164 614 202"></path>
-                                    <circle cx="586" cy="211" r="4" fill="#0284c7"></circle>
+                                <text id="mapaCultivoTitulo" x="380" y="606" fill="#14532d" font-size="18" font-weight="800" text-anchor="middle">Cultivo</text>
+                                <text id="mapaAreaCultivo" x="380" y="631" fill="#1e293b" font-size="16" font-weight="700" text-anchor="middle">Área: 1.000 m²</text>
+                            </g>
+                            <text id="mapaSinCultivo" x="380" y="480" fill="#334155" font-size="18" font-weight="700" text-anchor="middle" style="display:none">Cultivo no activado</text>
+                            <text id="mapaRiego" x="380" y="656" fill="#075985" font-size="14" font-weight="700" text-anchor="middle">Riego: aspersión</text>
+
+                            <g id="mapaGanado" aria-hidden="true">
+                                <rect x="100" y="700" width="430" height="120" rx="12" fill="#fef3c7" stroke="#92400e" stroke-width="4"></rect>
+                                <path d="M118 728 H512 M118 758 H512 M118 788 H512 M150 710 V810 M220 710 V810 M290 710 V810 M360 710 V810 M430 710 V810 M500 710 V810" fill="none" stroke="#a16207" stroke-width="3"></path>
+                                <g fill="#78350f" stroke="#451a03" stroke-width="2">
+                                    <ellipse cx="190" cy="744" rx="20" ry="12"></ellipse><circle cx="214" cy="740" r="8"></circle>
+                                    <ellipse cx="315" cy="778" rx="20" ry="12"></ellipse><circle cx="339" cy="774" r="8"></circle>
+                                    <ellipse cx="440" cy="744" rx="20" ry="12"></ellipse><circle cx="464" cy="740" r="8"></circle>
                                 </g>
-                                <g id="riego-goteo" style="display:none" fill="none" stroke="#0284c7" stroke-width="2.5">
-                                    <path d="M580 215 H830"></path>
-                                    <path d="M632 215 V222 M696 215 V222 M760 215 V222 M824 215 V222" stroke-linecap="round"></path>
-                                    <circle cx="632" cy="225" r="2.5" fill="#38bdf8"></circle>
-                                    <circle cx="696" cy="225" r="2.5" fill="#38bdf8"></circle>
-                                    <circle cx="760" cy="225" r="2.5" fill="#38bdf8"></circle>
-                                    <circle cx="824" cy="225" r="2.5" fill="#38bdf8"></circle>
-                                </g>
-                                <g id="riego-gravedad" style="display:none" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round">
-                                    <path d="M575 214 H832 M595 221 H816 M615 228 H800"></path>
-                                </g>
-                                <text x="558" y="130" fill="#166534" font-size="13" font-weight="700">Parcela y cultivo</text>
+                                <text id="mapaGanadoTitulo" x="315" y="850" fill="#451a03" font-size="18" font-weight="800" text-anchor="middle">Ganado</text>
+                                <text id="mapaGanadoDetalle" x="315" y="874" fill="#1e293b" font-size="16" font-weight="700" text-anchor="middle">10 animales</text>
+                            </g>
+                            <text id="mapaSinGanado" x="315" y="760" fill="#334155" font-size="18" font-weight="700" text-anchor="middle" style="display:none">Sin ganado</text>
+
+                            <g id="mapaAzolla" style="display:none">
+                                <rect x="580" y="712" width="82" height="100" rx="32" fill="#7dd3fc" stroke="#075985" stroke-width="4"></rect>
+                                <circle cx="606" cy="742" r="9" fill="#15803d"></circle><circle cx="636" cy="773" r="10" fill="#15803d"></circle>
+                                <text id="mapaAreaAzolla" x="621" y="842" fill="#1e293b" font-size="14" font-weight="700" text-anchor="middle">Azolla</text>
                             </g>
                         </svg>
                     </div>
 
                     <dl class="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                         <div class="rounded-xl bg-slate-50 p-3">
-                            <dt class="font-semibold text-slate-500">Cubierta</dt>
+                            <dt class="font-semibold text-slate-500">Material de cubierta</dt>
                             <dd id="ilustracionMaterial" class="mt-1 font-bold text-slate-800">Lámina de Zinc (C = 0.90)</dd>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 p-3">
+                            <dt class="font-semibold text-slate-500">Área de techo</dt>
+                            <dd id="ilustracionAreaTecho" class="mt-1 font-bold text-slate-800">150 m²</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 p-3">
                             <dt class="font-semibold text-slate-500">Capacidad del tanque</dt>
@@ -646,10 +908,14 @@
                             <dt class="font-semibold text-slate-500">Sistema de riego</dt>
                             <dd id="ilustracionRiego" class="mt-1 font-bold text-slate-800">Aspersión · 85%</dd>
                         </div>
+                        <div class="rounded-xl bg-slate-50 p-3">
+                            <dt class="font-semibold text-slate-500">Ganado</dt>
+                            <dd id="ilustracionGanado" class="mt-1 font-bold text-slate-800">10 animales</dd>
+                        </div>
                     </dl>
                 </figure>
 
-                <div class="bg-white/95 backdrop-blur-md p-5 rounded-2xl shadow-xl border border-white/50">
+                <div class="results-card bg-white/95 backdrop-blur-md p-5 rounded-2xl shadow-xl border border-white/50">
                     <div class="flex flex-col gap-3 border-b border-slate-200 pb-2 mb-3 sm:flex-row sm:items-center sm:justify-between">
                         <h3 id="tituloGrafico" class="text-sm font-bold text-slate-900 flex items-center gap-2">
                             <i data-lucide="line-chart" class="w-4 h-4 text-emerald-600"></i> Agua mes a mes
@@ -660,14 +926,14 @@
                     </div>
                     <div id="ayudaGrafico" role="note" class="mb-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-slate-700 sm:p-4">
                         <p class="font-bold text-sky-900">Cómo leer este gráfico</p>
-                        <p class="mt-1">Cada punto representa un mes. La línea verde muestra cuánta agua queda en el tanque al final del mes; la azul, cuánta lluvia se recoge durante ese mes; y la roja, cuánta agua usa la finca. La simulación empieza con el tanque lleno. Si la línea verde llega a <strong>0 L</strong>, el tanque queda vacío al cierre de ese mes. Todas las cantidades se expresan en litros.</p>
+                        <p class="mt-1">Cada punto representa un mes. La línea verde muestra cuánta agua queda en el tanque al final del mes; la azul, cuánta lluvia se recoge durante ese mes; y la roja, cuánta agua usa la finca. La simulación inicia con el nivel configurado y mantiene la reserva como volumen no disponible. El balance es mensual y no reproduce eventos diarios. Todas las cantidades se expresan en litros.</p>
                     </div>
                     <div class="relative w-full h-64 sm:h-80">
                         <canvas id="chartBalance" role="img" aria-describedby="ayudaGrafico" aria-label="Gráfico mensual de agua almacenada, recogida y usada en la finca"></canvas>
                     </div>
                 </div>
 
-                <div class="bg-white/95 backdrop-blur-md p-5 rounded-2xl shadow-xl border border-white/50">
+                <div class="results-card bg-white/95 backdrop-blur-md p-5 rounded-2xl shadow-xl border border-white/50">
                     <h3 class="text-sm font-bold text-slate-900 border-b border-slate-200 pb-2 mb-3">Detalle del Balance e Indicadores Técnicos</h3>
                     <div class="space-y-2 text-xs">
                         <div class="flex justify-between py-1 border-b border-slate-100">
@@ -699,7 +965,7 @@
 
     <!-- SCRIPTS -->
     <script src="js/calculator.js"></script>
-    <script src="js/app.js?v=20261121"></script>
+    <script src="js/app.js?v=20261121-2"></script>
     <script>
                 document.addEventListener("DOMContentLoaded", () => {
                     lucide.createIcons();

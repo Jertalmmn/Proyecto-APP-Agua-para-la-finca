@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Data.Sqlite;
 using Proyecto_Agua_para_la_Finca.Services;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,10 +26,63 @@ var connectionString = new SqliteConnectionStringBuilder
 {
     DataSource = databasePath,
     Mode = SqliteOpenMode.ReadWriteCreate,
-    DefaultTimeout = 5
+    DefaultTimeout = 5,
+    ForeignKeys = true
 }.ToString();
 var casesRepository = new CasesRepository(connectionString);
 await casesRepository.InitializeAsync();
+var newlyCreatedDemoAccounts = new List<string>();
+
+var configuredAdminUsername = builder.Configuration["Authentication:Username"]?.Trim();
+var configuredAdminPassword = builder.Configuration["Authentication:Password"];
+if (builder.Environment.IsDevelopment())
+{
+    await EnsureBootstrapUserAsync(casesRepository, "admin", "admin", "admin");
+    foreach (var username in new[] { "usuario1", "usuario2", "usuario3" })
+    {
+        if (await EnsureBootstrapUserAsync(casesRepository, username, username, "user"))
+        {
+            newlyCreatedDemoAccounts.Add(username);
+        }
+    }
+}
+else if (!string.IsNullOrWhiteSpace(configuredAdminUsername)
+    && !string.IsNullOrEmpty(configuredAdminPassword))
+{
+    await EnsureBootstrapUserAsync(casesRepository, configuredAdminUsername, configuredAdminPassword, "admin");
+}
+else if (!string.IsNullOrWhiteSpace(configuredAdminUsername) || !string.IsNullOrEmpty(configuredAdminPassword))
+{
+    throw new InvalidOperationException("Configure both Authentication:Username and Authentication:Password to bootstrap the production admin.");
+}
+
+var migrationAdmin = await casesRepository.GetActiveAdminAsync()
+    ?? throw new InvalidOperationException("No active admin exists. Configure production admin credentials before startup.");
+await casesRepository.MigrateLegacyCasesAsync(migrationAdmin.Id);
+foreach (var username in newlyCreatedDemoAccounts)
+{
+    var demoUser = await casesRepository.GetUserForLoginAsync(username);
+    if (demoUser is null) continue;
+
+    var demoCase = username switch
+    {
+        "usuario1" => (
+            "Parcela de demostración",
+            """{"nombreFinca":"Parcela de demostración","areaTecho":"120","capacidadTanque":"20","material":"0.90","checkAnimales":false,"checkCultivo":true,"tipoCultivo":"maiz","areaCultivo":"1500","sistemaRiego":"0.85"}"""),
+        "usuario2" => (
+            "Finca ganadera de demostración",
+            """{"nombreFinca":"Finca ganadera de demostración","areaTecho":"180","capacidadTanque":"30","material":"0.85","checkAnimales":true,"tipoGanado":"bovino_carne","cabezasBovinos":"12","checkCultivo":false,"tipoCultivo":"pasto","areaCultivo":"1000","sistemaRiego":"0.85"}"""),
+        _ => (
+            "Finca mixta de demostración",
+            """{"nombreFinca":"Finca mixta de demostración","areaTecho":"90","capacidadTanque":"12","material":"0.92","checkAnimales":true,"tipoGanado":"bovino_leche","cabezasBovinos":"4","checkCultivo":true,"tipoCultivo":"melon","areaCultivo":"800","sistemaRiego":"0.90"}""")
+    };
+    using var demoDocument = System.Text.Json.JsonDocument.Parse(demoCase.Item2);
+    await casesRepository.SaveAsync(
+        demoUser.Id,
+        $"{username} · {demoCase.Item1}",
+        DateTime.UtcNow.ToString("yyyy-MM-dd"),
+        demoDocument.RootElement);
+}
 builder.Services.AddSingleton(casesRepository);
 
 builder.Services
@@ -47,6 +98,20 @@ builder.Services
             : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var principal = context.Principal;
+            var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var user = userId is null ? null : await casesRepository.GetUserByIdAsync(userId);
+            if (user is null
+                || !user.IsActive
+                || user.Username != principal?.Identity?.Name
+                || user.Role != principal.FindFirstValue(ClaimTypes.Role))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -68,50 +133,60 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/api/auth/session", (ClaimsPrincipal user) =>
-    user.Identity?.IsAuthenticated == true
-        ? Results.Ok(new { authenticated = true, username = user.Identity.Name })
-        : Results.Ok(new { authenticated = false, username = (string?)null }));
+{
+    if (user.Identity?.IsAuthenticated != true)
+    {
+        return Results.Ok(new { authenticated = false, username = (string?)null });
+    }
+
+    return Results.Ok(new
+    {
+        authenticated = true,
+        username = user.Identity.Name,
+        userId = user.FindFirstValue(ClaimTypes.NameIdentifier),
+        role = user.FindFirstValue(ClaimTypes.Role),
+        isAdmin = user.IsInRole("admin")
+    });
+});
 
 app.MapPost("/api/auth/login", async (
     LoginRequest request,
     HttpContext context,
-    IWebHostEnvironment environment,
-    IConfiguration configuration) =>
+    CasesRepository repository) =>
 {
     var username = request.Usuario?.Trim();
     if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(request.Contrasena))
     {
+        PasswordHasher.Verify(request.Contrasena ?? string.Empty, null);
         return Results.Unauthorized();
     }
 
-    var expectedUsername = environment.IsDevelopment()
-        ? "admin"
-        : configuration["Authentication:Username"];
-    var expectedPassword = environment.IsDevelopment()
-        ? "admin"
-        : configuration["Authentication:Password"];
-    if (string.IsNullOrWhiteSpace(expectedUsername) || string.IsNullOrEmpty(expectedPassword))
-    {
-        return Results.Problem(
-            title: "Authentication is not configured for this environment.",
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-
-    if (!FixedTimeEquals(username, expectedUsername)
-        || !FixedTimeEquals(request.Contrasena, expectedPassword))
+    var user = await repository.GetUserForLoginAsync(username);
+    var passwordMatches = PasswordHasher.Verify(request.Contrasena, user?.PasswordHash);
+    if (user is null || !user.IsActive || !passwordMatches)
     {
         return Results.Unauthorized();
     }
 
     var identity = new ClaimsIdentity(
-        [new Claim(ClaimTypes.Name, username)],
+        [
+            new Claim(ClaimTypes.NameIdentifier, user.Id),
+            new Claim(ClaimTypes.Name, user.Username),
+            new Claim(ClaimTypes.Role, user.Role)
+        ],
         CookieAuthenticationDefaults.AuthenticationScheme);
     await context.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
         new ClaimsPrincipal(identity),
         new AuthenticationProperties { IsPersistent = false, AllowRefresh = true });
 
-    return Results.Ok(new { username });
+    return Results.Ok(new
+    {
+        username = user.Username,
+        userId = user.Id,
+        role = user.Role,
+        isAdmin = user.Role == "admin"
+    });
 });
 
 app.MapPost("/api/auth/logout", async (HttpContext context) =>
@@ -120,11 +195,212 @@ app.MapPost("/api/auth/logout", async (HttpContext context) =>
     return Results.NoContent();
 }).RequireAuthorization();
 
-app.MapGet("/api/cases", async (CasesRepository repository) =>
-    Results.Ok(await repository.GetAllAsync()))
+app.MapGet("/api/cases", async (ClaimsPrincipal user, CasesRepository repository) =>
+{
+    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    return Results.Ok(await repository.GetCasesForUserAsync(userId, user.IsInRole("admin")));
+}).RequireAuthorization();
+
+app.MapPost("/api/cases", async (
+    SaveCaseRequest request,
+    ClaimsPrincipal user,
+    CasesRepository repository) =>
+{
+    var validation = ValidateCaseRequest(request);
+    if (validation is not null) return validation;
+
+    if (!string.IsNullOrWhiteSpace(request.Id))
+    {
+        if (!IsValidRecordId(request.Id))
+        {
+            return Results.BadRequest(new { message = "El identificador del caso no es válido." });
+        }
+
+        var update = await repository.UpdateAsync(
+            request.Id,
+            user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+            user.IsInRole("admin"),
+            request.Nombre!.Trim(),
+            GetDateLabel(request.Fecha),
+            request.Params);
+        return update.Status switch
+        {
+            CaseOperationStatus.Success => Results.Ok(update.Value),
+            CaseOperationStatus.Forbidden => Results.Forbid(),
+            CaseOperationStatus.NotFound => Results.NotFound(),
+            CaseOperationStatus.Conflict => Results.Conflict(new { message = "Ya existe una finca con ese nombre bajo el mismo propietario." }),
+            _ => Results.BadRequest()
+        };
+    }
+
+    var savedCase = await repository.SaveAsync(
+        user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        request.Nombre!.Trim(),
+        GetDateLabel(request.Fecha),
+        request.Params);
+    return Results.Ok(savedCase);
+}).RequireAuthorization();
+
+app.MapDelete("/api/cases/{id}", async (
+    string id,
+    ClaimsPrincipal user,
+    CasesRepository repository) =>
+{
+    if (!IsValidRecordId(id))
+    {
+        return Results.BadRequest(new { message = "El identificador del caso no es válido." });
+    }
+
+    var result = await repository.DeleteAsync(
+        id,
+        user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        user.IsInRole("admin"));
+    return result.Status switch
+    {
+        CaseOperationStatus.Success => Results.NoContent(),
+        CaseOperationStatus.Forbidden => Results.Forbid(),
+        CaseOperationStatus.NotFound => Results.NotFound(),
+        _ => Results.BadRequest()
+    };
+}).RequireAuthorization();
+
+app.MapGet("/api/share-recipients", async (CasesRepository repository) =>
+    Results.Ok(await repository.GetShareRecipientsAsync()))
     .RequireAuthorization();
 
-app.MapPost("/api/cases", async (SaveCaseRequest request, CasesRepository repository) =>
+app.MapPost("/api/cases/{id}/shares", async (
+    string id,
+    ShareCaseRequest request,
+    ClaimsPrincipal user,
+    CasesRepository repository) =>
+{
+    if (!IsValidRecordId(id)
+        || !Guid.TryParseExact(request.UserId, "N", out _))
+    {
+        return Results.BadRequest(new { message = "El caso o usuario seleccionado no es válido." });
+    }
+
+    var result = await repository.ShareAsync(
+        id,
+        user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        user.IsInRole("admin"),
+        request.UserId!,
+        user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return result.Status switch
+    {
+        CaseOperationStatus.Success => Results.NoContent(),
+        CaseOperationStatus.Forbidden => Results.Forbid(),
+        CaseOperationStatus.NotFound => Results.NotFound(),
+        _ => Results.BadRequest(new { message = "Selecciona un usuario activo distinto del propietario." })
+    };
+}).RequireAuthorization();
+
+app.MapDelete("/api/cases/{id}/shares/{userId}", async (
+    string id,
+    string userId,
+    ClaimsPrincipal user,
+    CasesRepository repository) =>
+{
+    if (!IsValidRecordId(id) || !Guid.TryParseExact(userId, "N", out _))
+    {
+        return Results.BadRequest(new { message = "El caso o usuario seleccionado no es válido." });
+    }
+
+    var result = await repository.RevokeShareAsync(
+        id,
+        user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        user.IsInRole("admin"),
+        userId);
+    return result.Status switch
+    {
+        CaseOperationStatus.Success => Results.NoContent(),
+        CaseOperationStatus.Forbidden => Results.Forbid(),
+        CaseOperationStatus.NotFound => Results.NotFound(),
+        _ => Results.BadRequest()
+    };
+}).RequireAuthorization();
+
+app.MapGet("/api/users", async (CasesRepository repository) =>
+    Results.Ok(await repository.GetUsersAsync()))
+    .RequireAuthorization(policy => policy.RequireRole("admin"));
+
+app.MapPost("/api/users", async (CreateUserRequest request, CasesRepository repository) =>
+{
+    var username = request.Username?.Trim().ToLowerInvariant();
+    if (!IsValidUsername(username))
+    {
+        return Results.BadRequest(new { message = "El usuario debe tener 3–32 caracteres: letras, números, punto, guion o guion bajo." });
+    }
+    if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 8)
+    {
+        return Results.BadRequest(new { message = "La contraseña debe tener al menos 8 caracteres." });
+    }
+
+    if (!await repository.EnsureUserAsync(username!, PasswordHasher.Hash(request.Password), "user"))
+    {
+        return Results.Conflict(new { message = "Ya existe una cuenta con ese usuario." });
+    }
+
+    var created = await repository.GetUserForLoginAsync(username!);
+    return Results.Created($"/api/users/{created!.Id}", new UserProfile(
+        created.Id,
+        created.Username,
+        created.Role,
+        created.IsActive,
+        created.CreatedAt));
+}).RequireAuthorization(policy => policy.RequireRole("admin"));
+
+app.MapPut("/api/users/{id}/password", async (
+    string id,
+    UserPasswordRequest request,
+    CasesRepository repository) =>
+{
+    if (!Guid.TryParseExact(id, "N", out _))
+    {
+        return Results.BadRequest(new { message = "El identificador del usuario no es válido." });
+    }
+    if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 8)
+    {
+        return Results.BadRequest(new { message = "La contraseña debe tener al menos 8 caracteres." });
+    }
+
+    return await repository.SetPasswordAsync(id, PasswordHasher.Hash(request.Password))
+        ? Results.NoContent()
+        : Results.NotFound();
+}).RequireAuthorization(policy => policy.RequireRole("admin"));
+
+app.MapPut("/api/users/{id}/status", async (
+    string id,
+    UserStatusRequest request,
+    CasesRepository repository) =>
+{
+    if (!Guid.TryParseExact(id, "N", out _))
+    {
+        return Results.BadRequest(new { message = "El identificador del usuario no es válido." });
+    }
+
+    return await repository.SetUserActiveAsync(id, request.IsActive)
+        ? Results.NoContent()
+        : Results.NotFound();
+}).RequireAuthorization(policy => policy.RequireRole("admin"));
+
+app.Run();
+
+static async Task<bool> EnsureBootstrapUserAsync(
+    CasesRepository repository,
+    string username,
+    string password,
+    string role)
+{
+    if (await repository.GetUserForLoginAsync(username) is null)
+    {
+        return await repository.EnsureUserAsync(username, PasswordHasher.Hash(password), role);
+    }
+
+    return false;
+}
+
+static IResult? ValidateCaseRequest(SaveCaseRequest request)
 {
     var name = request.Nombre?.Trim();
     if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
@@ -138,35 +414,23 @@ app.MapPost("/api/cases", async (SaveCaseRequest request, CasesRepository reposi
         return Results.BadRequest(new { message = "Los parámetros del caso no tienen un formato válido." });
     }
 
-    var dateLabel = string.IsNullOrWhiteSpace(request.Fecha)
-        ? DateTime.UtcNow.ToString("yyyy-MM-dd")
-        : request.Fecha.Trim();
-    if (dateLabel.Length > 32)
+    if (!string.IsNullOrWhiteSpace(request.Fecha) && request.Fecha.Trim().Length > 32)
     {
         return Results.BadRequest(new { message = "La fecha del caso no tiene un formato válido." });
     }
 
-    return Results.Ok(await repository.SaveAsync(name, dateLabel, request.Params));
-}).RequireAuthorization();
-
-app.MapDelete("/api/cases/{id}", async (string id, CasesRepository repository) =>
-{
-    if (!Guid.TryParseExact(id, "N", out _))
-    {
-        return Results.BadRequest(new { message = "El identificador del caso no es válido." });
-    }
-
-    return await repository.DeleteAsync(id)
-        ? Results.NoContent()
-        : Results.NotFound();
-}).RequireAuthorization();
-
-app.Run();
-
-static bool FixedTimeEquals(string candidate, string expected)
-{
-    var candidateBytes = Encoding.UTF8.GetBytes(candidate);
-    var expectedBytes = Encoding.UTF8.GetBytes(expected);
-    return candidateBytes.Length == expectedBytes.Length
-        && CryptographicOperations.FixedTimeEquals(candidateBytes, expectedBytes);
+    return null;
 }
+
+static string GetDateLabel(string? date) =>
+    string.IsNullOrWhiteSpace(date) ? DateTime.UtcNow.ToString("yyyy-MM-dd") : date.Trim();
+
+static bool IsValidUsername(string? username) =>
+    username is { Length: >= 3 and <= 32 }
+    && username.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
+
+static bool IsValidRecordId(string? id) =>
+    !string.IsNullOrWhiteSpace(id)
+    && id.Length <= 128
+    && !id.Contains('/')
+    && !id.Contains('\\');

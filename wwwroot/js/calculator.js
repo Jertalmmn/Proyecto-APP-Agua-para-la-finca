@@ -170,7 +170,14 @@
             ? (this.factoresDistritosIMN[params.distrito] ?? 1.0)
             : 1.0;
 
-        const perfilLluvia = this.precipitacionBase.map(mm => mm * factorClima * factorDistrito);
+        const usaLluviaDirecta = params.modoPrecipitacion === 'mensual';
+        const perfilLluvia = usaLluviaDirecta
+            ? params.precipitacionMensual.map(mm => Number(mm))
+            : this.precipitacionBase.map(mm => mm * factorClima * factorDistrito);
+        const areaTecho = params.areaCaptacionEfectiva ?? params.areaTecho;
+        const coeficienteSuperficie = params.coeficienteSuperficie ?? params.materialCoef;
+        const eficienciaCaptacion = params.eficienciaCaptacion ?? 1;
+        const eficienciaRiego = params.eficienciaRiego ?? params.sistemaRiego ?? 0.85;
 
         let capacidadTanqueL = params.capacidadTanque * 1000;
         if (params.modoTecnico && params.geometria) {
@@ -178,37 +185,90 @@
             capacidadTanqueL = tec.volumenUtilLitros;
         }
 
-        const intensidad = params.intensidadIDF || 100;
-        const caudalPicoLs = (intensidad * params.areaTecho * params.materialCoef) / 3600;
+        const intensidad = params.intensidadIDF ?? 100;
+        const caudalPicoLs = (intensidad * areaTecho * coeficienteSuperficie * eficienciaCaptacion) / 3600;
 
         let demandaGanado = 0;
         if (params.activoAnimales) {
             const consumoPorAnimal = this.tasasGanado[params.tipoGanado] || 50;
-            demandaGanado = (params.cabezasBovinos * consumoPorAnimal) + (params.aguaLimpieza || 0);
+            const bebidaGrupo = params.dotacionGrupoAnimalLdia ?? params.cabezasBovinos * consumoPorAnimal;
+            demandaGanado = bebidaGrupo
+                + (params.aguaLimpieza || 0)
+                + (params.aguaEnfriamientoLdia || 0)
+                + (params.aguaProcesoAnimalLdia || 0);
         }
 
         let demandaCultivo = 0;
+        const kcEtapas = { inicial: 0.40, desarrollo: 0.80, media: 1.15, final: 0.60 };
+        let kcCultivo = params.kcPersonalizado ?? null;
+        let fuenteKc = 'Kc predeterminado de etapa (supuesto de la aplicación)';
+        if (kcCultivo !== null) {
+            fuenteKc = 'Kc ingresado';
+        } else if (params.kcbCultivo !== null && params.kcbCultivo !== undefined
+            && params.keCultivo !== null && params.keCultivo !== undefined) {
+            kcCultivo = params.kcbCultivo + params.keCultivo;
+            fuenteKc = 'Kcb + Ke ingresados';
+        } else {
+            kcCultivo = kcEtapas[params.etapaFenologica] || 1.0;
+        }
+        const etoMmDia = params.etoMmDia ?? 5;
         if (params.activoCultivo) {
-            const kcEtapas = { inicial: 0.40, desarrollo: 0.80, media: 1.15, final: 0.60 };
-            const kc = kcEtapas[params.etapaFenologica] || 1.0;
-            const efRiego = params.sistemaRiego || 0.85;
-            demandaCultivo = (params.areaCultivo * 5 * kc) / efRiego;
+            demandaCultivo = (params.areaCultivo * etoMmDia * kcCultivo) / eficienciaRiego;
         }
 
-        let demandaAzolla = 0;
-        if (params.activoAzolla) {
-            demandaAzolla = params.areaAzolla * 6;
-        }
+        const azolla = params.azolla || {};
+        const activoAzolla = params.activoAzolla ?? azolla.activo ?? false;
+        const areaAzolla = azolla.area ?? params.areaAzolla ?? 0;
+        const laminaAzolla = azolla.lamina ?? params.laminaAzolla ?? 0;
+        const fraccionAzolla = azolla.fraccionInicio ?? params.fraccionAzolla ?? 1;
+        const evaporacionAzolla = azolla.evaporacion ?? null;
+        const infiltracionAzolla = azolla.infiltracion ?? null;
+        const reposicionAzollaLdia = azolla.reposicionLdia || 0;
+        const perdidaTanqueLdia = params.perdidaTanqueLdia || 0;
+        const reservaTanqueL = Math.min(capacidadTanqueL, params.reservaTanqueL || 0);
+        const nivelInicialTanquePct = params.nivelInicialTanquePct ?? 100;
+        const nivelInicialTanqueL = Math.min(
+            capacidadTanqueL,
+            Math.max(reservaTanqueL, capacidadTanqueL * nivelInicialTanquePct / 100)
+        );
 
-        const demandaDiariaTotal = demandaGanado + demandaCultivo + demandaAzolla;
+        const eventosLluvia = params.eventosLluviaMensuales || [];
+        const primerLavado = params.modoTecnico ? (params.primerLavado || 0) : 0;
+        const eventosCompletos = eventosLluvia.length === 12
+            && eventosLluvia.every(eventos => Number.isFinite(Number(eventos)) && Number(eventos) >= 0);
+        const primerLavadoAplicado = primerLavado > 0 && eventosCompletos;
+        const perdidasPrimerLavadoMm = perfilLluvia.map((mm, index) =>
+            primerLavadoAplicado
+                ? Math.min(mm, primerLavado * Number(eventosLluvia[index]))
+                : 0
+        );
+        const lluviaCaptableMm = perfilLluvia.map((mm, index) => Math.max(0, mm - perdidasPrimerLavadoMm[index]));
+        const precipitacionAnualMm = perfilLluvia.reduce((total, mm) => total + mm, 0);
+        const precipitacionCaptableAnualMm = lluviaCaptableMm.reduce((total, mm) => total + mm, 0);
+        const perdidasPrimerLavadoL = areaTecho * perdidasPrimerLavadoMm.reduce((total, mm) => total + mm, 0)
+            * coeficienteSuperficie * eficienciaCaptacion;
+        const captacionAnual = areaTecho * precipitacionCaptableAnualMm
+            * coeficienteSuperficie * eficienciaCaptacion;
 
-        let eficienciaTecho = params.materialCoef;
-        if (params.modoTecnico && params.primerLavado > 0) {
-            eficienciaTecho = Math.max(0.70, params.materialCoef - 0.05);
-        }
-
-        const precipTotalAnual = perfilLluvia.reduce((a, b) => a + b, 0);
-        const captacionAnual = params.areaTecho * precipTotalAnual * eficienciaTecho;
+        const intensidadLluviaAzolla = activoAzolla
+            ? (evaporacionAzolla || 0) + (infiltracionAzolla || 0)
+            : 0;
+        const llenadoInicialAzollaL = activoAzolla
+            ? areaAzolla * laminaAzolla * 1000 * Math.max(0, 1 - fraccionAzolla)
+            : 0;
+        const demandaAzollaMensual = perfilLluvia.map((mm, index) => {
+            if (!activoAzolla) return 0;
+            const perdidaDiaria = intensidadLluviaAzolla * areaAzolla;
+            const lluviaDirectaL = areaAzolla * mm;
+            const demandaNeta = Math.max(0, perdidaDiaria * this.diasPorMes[index] - lluviaDirectaL);
+            return demandaNeta
+                + reposicionAzollaLdia * this.diasPorMes[index]
+                + (index === 0 ? llenadoInicialAzollaL : 0);
+        });
+        const demandaAzollaAnual = demandaAzollaMensual.reduce((total, litros) => total + litros, 0);
+        const demandaAzollaPromedio = demandaAzollaAnual / 365;
+        const demandaDiariaBase = demandaGanado + demandaCultivo + perdidaTanqueLdia;
+        const demandaDiariaTotal = demandaDiariaBase + demandaAzollaPromedio;
 
         const anios = params.rangoAnios || 1;
         const totalMeses = anios * 12;
@@ -218,10 +278,11 @@
         const captacionLluviaSerie = [];
         const consumoFincaSerie = [];
 
-        let nivelTanque = capacidadTanqueL;
+        let nivelTanque = nivelInicialTanqueL;
         let aguaDerramadaTotal = 0;
         let diasConAgua = 0;
         let totalDiasTotal = 0;
+        let captacionSimuladaTotal = 0;
 
         for (let m = 0; m < totalMeses; m++) {
             const mesIdx = m % 12;
@@ -231,12 +292,13 @@
             const label = anios === 1 ? mesNombre : `${mesNombre} A${numAnio}`;
             labels.push(label);
 
-            const mm = perfilLluvia[mesIdx];
             const dias = this.diasPorMes[mesIdx];
             totalDiasTotal += dias;
 
-            const captacionMes = params.areaTecho * mm * eficienciaTecho;
-            const consumoMes = demandaDiariaTotal * dias;
+            const captacionMes = areaTecho * lluviaCaptableMm[mesIdx]
+                * coeficienteSuperficie * eficienciaCaptacion;
+            const consumoMes = demandaDiariaBase * dias + demandaAzollaMensual[mesIdx];
+            captacionSimuladaTotal += captacionMes;
 
             let nuevoNivel = nivelTanque + captacionMes - consumoMes;
 
@@ -245,8 +307,8 @@
                 nuevoNivel = capacidadTanqueL;
             }
 
-            if (nuevoNivel < 0) {
-                nuevoNivel = 0;
+            if (nuevoNivel < reservaTanqueL) {
+                nuevoNivel = reservaTanqueL;
             } else {
                 diasConAgua += dias;
             }
@@ -259,20 +321,41 @@
         }
 
         const confiabilidad = Math.min(100, Math.round((diasConAgua / totalDiasTotal) * 100));
-        const aguaDisponibleDiariaRiego = Math.max(0, (captacionAnual / 365) - demandaGanado - demandaAzolla);
-        const areaMaxCultivoM2 = Math.round((aguaDisponibleDiariaRiego * 0.85) / (5 * 1.0));
+        const aguaDisponibleDiariaRiego = Math.max(0, (captacionAnual / 365) - demandaGanado - demandaAzollaPromedio - perdidaTanqueLdia);
+        const demandaPorMetroCuadrado = etoMmDia * kcCultivo;
+        const areaMaxCultivoM2 = demandaPorMetroCuadrado > 0
+            ? Math.round((aguaDisponibleDiariaRiego * eficienciaRiego) / demandaPorMetroCuadrado)
+            : 0;
 
         return {
             demandaGanado: Math.round(demandaGanado),
             demandaCultivo: Math.round(demandaCultivo),
-            demandaAzolla: Math.round(demandaAzolla),
+            demandaAzolla: Math.round(demandaAzollaPromedio),
             demandaDiariaTotal: Math.round(demandaDiariaTotal),
             captacionAnual: Math.round(captacionAnual),
+            precipitacionAnualMm: Math.round(precipitacionAnualMm * 10) / 10,
+            precipitacionCaptableAnualMm: Math.round(precipitacionCaptableAnualMm * 10) / 10,
+            perdidaPrimerLavadoL: Math.round(perdidasPrimerLavadoL),
+            primerLavadoAplicado: primerLavadoAplicado,
+            primerLavadoSinEventos: params.modoTecnico && primerLavado > 0 && !eventosCompletos,
             capacidadTanqueL: capacidadTanqueL,
+            nivelInicialTanqueL: Math.round(nivelInicialTanqueL),
+            nivelInicialTanquePct: nivelInicialTanquePct,
+            reservaTanqueL: Math.round(reservaTanqueL),
             caudalPicoLs: caudalPicoLs.toFixed(2),
             aguaDerramadaTotal: Math.round(aguaDerramadaTotal),
             confiabilidad: confiabilidad,
             areaMaxCultivoM2: Math.max(0, areaMaxCultivoM2),
+            areaCaptacionEfectiva: areaTecho,
+            coeficienteSuperficie: coeficienteSuperficie,
+            eficienciaCaptacion: eficienciaCaptacion,
+            perdidaTanqueLdia: perdidaTanqueLdia,
+            etoMmDia: etoMmDia,
+            kcCultivo: kcCultivo,
+            fuenteKc: fuenteKc,
+            eficienciaRiego: eficienciaRiego,
+            demandaSimuladaL: Math.round(captacionSimuladaTotal),
+            azollaDatosIncompletos: activoAzolla && (evaporacionAzolla === null || infiltracionAzolla === null),
             labels: labels,
             nivelTanqueSerie: nivelTanqueSerie,
             captacionLluviaSerie: captacionLluviaSerie,
