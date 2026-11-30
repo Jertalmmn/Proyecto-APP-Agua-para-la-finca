@@ -57,7 +57,8 @@ else if (!string.IsNullOrWhiteSpace(configuredAdminUsername) || !string.IsNullOr
 }
 
 var migrationAdmin = await casesRepository.GetActiveAdminAsync()
-    ?? throw new InvalidOperationException("No active admin exists. Configure production admin credentials before startup.");
+    ?? throw new InvalidOperationException(
+        "No active admin exists. Set Authentication__Username and Authentication__Password in the Production environment to bootstrap one.");
 await casesRepository.MigrateLegacyCasesAsync(migrationAdmin.Id);
 foreach (var username in newlyCreatedDemoAccounts)
 {

@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: cosecha-lluvia-finca
+    runtime: docker
+    branch: main
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    numInstances: 1
+    healthCheckPath: /
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://+:10000
+      - key: Authentication__Username
+        value: admin
+      - key: Authentication__Password
+        generateValue: true
+      - key: Storage__DatabasePath
+        value: /var/data/cases.db
+    disk:
+      name: finca-cases
+      mountPath: /var/data
+      sizeGB: 1
