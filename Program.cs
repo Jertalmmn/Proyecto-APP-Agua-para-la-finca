@@ -1,13 +1,22 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Data.Sqlite;
+using Npgsql;
 using Proyecto_Agua_para_la_Finca.Services;
 using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var configuredProvider = builder.Configuration["Storage:Provider"];
-var usePostgres = string.Equals(configuredProvider, "PostgreSQL", StringComparison.OrdinalIgnoreCase);
+var explicitlyUsesPostgres = string.Equals(configuredProvider, "PostgreSQL", StringComparison.OrdinalIgnoreCase);
+var configuredPostgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
+var localNeonConnectionString = builder.Environment.IsDevelopment()
+    && string.IsNullOrWhiteSpace(configuredPostgresConnectionString)
+    && (string.IsNullOrWhiteSpace(configuredProvider) || explicitlyUsesPostgres)
+    ? TryGetLocalNeonConnectionString(builder.Environment.ContentRootPath)
+    : null;
+var usePostgres = explicitlyUsesPostgres
+    || (string.IsNullOrWhiteSpace(configuredProvider) && localNeonConnectionString is not null);
 if (builder.Environment.IsProduction() && !usePostgres)
 {
     throw new InvalidOperationException(
@@ -17,7 +26,9 @@ if (builder.Environment.IsProduction() && !usePostgres)
 string connectionString;
 if (usePostgres)
 {
-    var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
+    var postgresConnectionString = string.IsNullOrWhiteSpace(configuredPostgresConnectionString)
+        ? localNeonConnectionString
+        : configuredPostgresConnectionString;
     if (string.IsNullOrWhiteSpace(postgresConnectionString))
     {
         throw new InvalidOperationException(
@@ -459,3 +470,65 @@ static bool IsValidRecordId(string? id) =>
     && id.Length <= 128
     && !id.Contains('/')
     && !id.Contains('\\');
+
+static string? TryGetLocalNeonConnectionString(string contentRootPath)
+{
+    var envPath = Path.Combine(contentRootPath, ".env.local");
+    if (!File.Exists(envPath)) return null;
+
+    foreach (var line in File.ReadLines(envPath))
+    {
+        var entry = line.Trim();
+        if (entry.Length == 0 || entry.StartsWith('#')) continue;
+        if (entry.StartsWith("export ", StringComparison.Ordinal))
+        {
+            entry = entry["export ".Length..].TrimStart();
+        }
+
+        var separator = entry.IndexOf('=');
+        if (separator <= 0
+            || !string.Equals(entry[..separator].Trim(), "DATABASE_URL", StringComparison.Ordinal))
+        {
+            continue;
+        }
+
+        var databaseUrl = entry[(separator + 1)..].Trim();
+        if (databaseUrl.Length >= 2
+            && ((databaseUrl[0] == '"' && databaseUrl[^1] == '"')
+                || (databaseUrl[0] == '\'' && databaseUrl[^1] == '\'')))
+        {
+            databaseUrl = databaseUrl[1..^1];
+        }
+
+        return ParseNeonDatabaseUrl(databaseUrl);
+    }
+
+    return null;
+}
+
+static string ParseNeonDatabaseUrl(string databaseUrl)
+{
+    if (!Uri.TryCreate(databaseUrl, UriKind.Absolute, out var uri)
+        || (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
+    {
+        throw new InvalidOperationException("DATABASE_URL in .env.local must be a PostgreSQL URI.");
+    }
+
+    var userInfo = uri.GetComponents(UriComponents.UserInfo, UriFormat.UriEscaped);
+    var passwordSeparator = userInfo.IndexOf(':');
+    var database = Uri.UnescapeDataString(uri.AbsolutePath.Trim('/'));
+    if (passwordSeparator <= 0 || string.IsNullOrWhiteSpace(database))
+    {
+        throw new InvalidOperationException("DATABASE_URL in .env.local must include a username, password, and database.");
+    }
+
+    return new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.IsDefaultPort ? 5432 : uri.Port,
+        Database = database,
+        Username = Uri.UnescapeDataString(userInfo[..passwordSeparator]),
+        Password = Uri.UnescapeDataString(userInfo[(passwordSeparator + 1)..]),
+        SslMode = SslMode.Require
+    }.ConnectionString;
+}

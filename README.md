@@ -15,7 +15,7 @@ Estas credenciales son únicamente para desarrollo y pruebas. Al crear estas cue
 
 ## Casos y almacenamiento
 
-En desarrollo, los casos se guardan en SQLite en `App_Data/cases.db` de manera predeterminada. Se puede cambiar la ruta con `Storage__DatabasePath`; debe estar fuera de `wwwroot`. Para usar PostgreSQL en otro entorno configura `Storage__Provider=PostgreSQL` y `ConnectionStrings__Postgres` con un connection string de Npgsql. En Production se exige PostgreSQL y la aplicación termina el inicio con instrucciones claras si falta el proveedor o la conexión; no usa SQLite como fallback.
+En desarrollo, los casos se guardan en SQLite en `App_Data/cases.db` de manera predeterminada. Si Neon CLI crea un `.env.local` con `DATABASE_URL`, la aplicación usa esa conexión PostgreSQL cuando no se ha configurado otro proveedor; también se puede elegir PostgreSQL con `Storage__Provider=PostgreSQL` y `ConnectionStrings__Postgres`. El `.env.local` se excluye de Git y del contexto de Docker. Para otros entornos configura un connection string Npgsql en `ConnectionStrings__Postgres`; Render no lee el archivo local y requiere que lo agregues manualmente como secreto. En Production se exige PostgreSQL y la aplicación termina el inicio con instrucciones claras si falta el proveedor o la conexión; no usa SQLite como fallback.
 
 Cada cuenta tiene un historial privado. El propietario y el administrador pueden editar, eliminar y compartir casos con cuentas individuales; los destinatarios solo pueden consultarlos. Los datos anteriores a la introducción de cuentas en una base SQLite se asignan al administrador por la migración existente.
 
