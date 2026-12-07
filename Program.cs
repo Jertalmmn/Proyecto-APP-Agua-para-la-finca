@@ -6,30 +6,54 @@ using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var configuredDatabasePath = builder.Configuration["Storage:DatabasePath"] ?? "App_Data/cases.db";
-var databasePath = Path.GetFullPath(Path.IsPathRooted(configuredDatabasePath)
-    ? configuredDatabasePath
-    : Path.Combine(builder.Environment.ContentRootPath, configuredDatabasePath));
-var webRootPath = Path.GetFullPath(builder.Environment.WebRootPath
-    ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot"));
-var databasePathRelativeToWebRoot = Path.GetRelativePath(webRootPath, databasePath);
-if (databasePathRelativeToWebRoot == "."
-    || (!Path.IsPathRooted(databasePathRelativeToWebRoot)
-        && databasePathRelativeToWebRoot != ".."
-        && !databasePathRelativeToWebRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+var configuredProvider = builder.Configuration["Storage:Provider"];
+var usePostgres = string.Equals(configuredProvider, "PostgreSQL", StringComparison.OrdinalIgnoreCase);
+if (builder.Environment.IsProduction() && !usePostgres)
 {
-    throw new InvalidOperationException("The cases database must be stored outside the public web root.");
+    throw new InvalidOperationException(
+        "Production requires Storage__Provider=PostgreSQL and ConnectionStrings__Postgres. Configure both in the hosting provider; SQLite is development-only.");
 }
 
-Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-var connectionString = new SqliteConnectionStringBuilder
+string connectionString;
+if (usePostgres)
 {
-    DataSource = databasePath,
-    Mode = SqliteOpenMode.ReadWriteCreate,
-    DefaultTimeout = 5,
-    ForeignKeys = true
-}.ToString();
-var casesRepository = new CasesRepository(connectionString);
+    var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
+    if (string.IsNullOrWhiteSpace(postgresConnectionString))
+    {
+        throw new InvalidOperationException(
+            "PostgreSQL was selected, but ConnectionStrings__Postgres is missing. Add the external PostgreSQL connection string as a secret environment variable.");
+    }
+
+    connectionString = postgresConnectionString;
+}
+else
+{
+    var configuredDatabasePath = builder.Configuration["Storage:DatabasePath"] ?? "App_Data/cases.db";
+    var databasePath = Path.GetFullPath(Path.IsPathRooted(configuredDatabasePath)
+        ? configuredDatabasePath
+        : Path.Combine(builder.Environment.ContentRootPath, configuredDatabasePath));
+    var webRootPath = Path.GetFullPath(builder.Environment.WebRootPath
+        ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot"));
+    var databasePathRelativeToWebRoot = Path.GetRelativePath(webRootPath, databasePath);
+    if (databasePathRelativeToWebRoot == "."
+        || (!Path.IsPathRooted(databasePathRelativeToWebRoot)
+            && databasePathRelativeToWebRoot != ".."
+            && !databasePathRelativeToWebRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+    {
+        throw new InvalidOperationException("The cases database must be stored outside the public web root.");
+    }
+
+    Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+    connectionString = new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadWriteCreate,
+        DefaultTimeout = 5,
+        ForeignKeys = true
+    }.ToString();
+}
+
+var casesRepository = new CasesRepository(connectionString, usePostgres);
 await casesRepository.InitializeAsync();
 var newlyCreatedDemoAccounts = new List<string>();
 
